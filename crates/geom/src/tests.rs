@@ -207,7 +207,7 @@ fn line_ellipse_intersections_are_analytic_for_rotated_ellipses() {
     let horizontal = Line::new(Vec2::new(-20.0, -11.0), Vec2::new(30.0, -11.0));
     let hits = line_ellipse(&horizontal, &ellipse);
     assert_eq!(hits.len(), 2, "{hits:?}");
-    let extent = 13.0_f64.sqrt();
+    let extent = 25.0 / 73.0_f64.sqrt();
     assert!(hits.iter().all(|(p, _)| (p.y + 11.0).abs() < 1e-10 && (p.x - 7.0).abs() <= extent + 1e-10));
     assert!((hits[0].0.x - (7.0 - extent)).abs() < 1e-9, "{hits:?}");
     assert!((hits[1].0.x - (7.0 + extent)).abs() < 1e-9, "{hits:?}");
