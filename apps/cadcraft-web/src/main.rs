@@ -176,6 +176,9 @@ mod web {
                         }
                         if let Some(prefs) = cc.storage.and_then(|s| s.get_string(cadcraft_ui_egui::PREFS_KEY)) {
                             app.load_prefs(&prefs);
+                        } else {
+                            // Arabic is the web app's first-run language; a saved user choice still wins.
+                            app.load_prefs(r#"{"interfaceLanguage":"ar"}"#);
                         }
                         if let Some(layout) = cc.storage.and_then(|s| s.get_string(crate::panel_layout::KEY))
                             && let Err(error) = crate::panel_layout::restore(&mut app.ui, &layout)
