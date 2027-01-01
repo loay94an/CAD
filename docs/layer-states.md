@@ -10,7 +10,7 @@ A layer state stores the selected layer properties, the restoring mask, the curr
 - `save` (or `export`): export all saved states; pass `name` to export one. Without `path`, the command returns UTF-8 JSON in `text`. On desktop, pass `path` to write atomically.
 - `load` (or `import`): import from `text`, or from `path` on desktop. The default `mode` is `merge`, replacing same-named states case-insensitively and appending new ones. `mode: "replace"` replaces the drawing's complete saved-state list.
 
-The interactive `-LAYER stAte Import` and `EXport` options ask for a file path and use this manager on desktop. On WebAssembly, pass JSON text to `load` and omit `path` from `save`; the browser command API returns or accepts the text for the host UI to provide file selection and download.
+The interactive `-LAYER stAte Import` option asks for a file path; `EXport` first asks for the saved state name, then the file path. Both use this manager on desktop. A `.las` extension selects native AutoCAD format; other extensions default to CADCraft JSON. On WebAssembly, pass text to `load` and omit `path` from `save`; set `format: "las"` for native text exchange.
 
 The Layer Properties Manager also offers **Import JSON** and **Export JSON**. These open a responsive text panel: paste a file's JSON to import it, or copy the generated JSON to keep a separate backup. This path works in the browser and on touch devices without a filesystem picker.
 
