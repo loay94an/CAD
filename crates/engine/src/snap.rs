@@ -8,7 +8,7 @@ mod viewport;
 pub use viewport::ViewportPoint;
 
 use cadcraft_doc::{Drawing, EntityKind, Insert, MAX_BLOCK_DEPTH, Prim, Space};
-use cadcraft_geom::{Bounds2, Circle, EPS, Ellipse, Mat3, PI, Segment, Vec2, intersect_ext};
+use cadcraft_geom::{Bounds2, Circle, EPS, Ellipse, Mat3, PI, Segment, Vec2, intersect_ext, line_ellipse};
 use serde::Serialize;
 
 /// OSMODE bits.
@@ -224,6 +224,31 @@ fn prim_segments(p: &Prim) -> Vec<Segment> {
     }
 }
 
+/// Exact intersections for the common line/ellipse pair; other curve pairs use segment dispatch.
+fn exact_ellipse_line_hits(a: &Prim, b: &Prim) -> Option<Vec<Vec2>> {
+    let (ellipse, line) = match (a, b) {
+        (Prim::Ellipse(ellipse), Prim::Seg(Segment::Line(line))) | (Prim::Seg(Segment::Line(line)), Prim::Ellipse(ellipse)) => (ellipse, line),
+        _ => return None,
+    };
+    let geometry = Ellipse {
+        center: ellipse.center.xy(),
+        major: ellipse.major.xy(),
+        ratio: ellipse.ratio,
+        start: ellipse.start,
+        end: ellipse.end,
+    };
+    Some(
+        line_ellipse(line, &geometry)
+            .into_iter()
+            .filter(|(point, t)| {
+                (-1e-9..=1.0 + 1e-9).contains(t)
+                    && cadcraft_geom::angle_in_sweep(geometry.param_of(*point), geometry.start, geometry.end)
+            })
+            .map(|(point, _)| point)
+            .collect(),
+    )
+}
+
 /// Find the best object snap near `cursor` within `aperture` (world units).
 ///
 /// Tangent and perpendicular snaps need the base point (the other end of the line). With no
@@ -401,6 +426,16 @@ fn osnap_in_with_prims(
         let real = if osmode & mode::INT != 0 { mode::INT } else { mode::APP };
         for i in 0..segs.len() {
             for j in i + 1..segs.len() {
+                if let (Some(a), Some(b)) = (near_prims.get(i), near_prims.get(j))
+                    && let Some(points) = exact_ellipse_line_hits(a, b)
+                {
+                    for point in points {
+                        if point.dist(cursor) <= aperture {
+                            cands.push((real, point));
+                        }
+                    }
+                    continue;
+                }
                 // Extending a tessellated ellipse or spline chord means nothing.
                 let extend = osmode & mode::APP != 0 && [i, j].iter().all(|k| near_prims.get(*k).is_some_and(extendable));
                 for a in segs.get(i).into_iter().flatten() {
