@@ -323,6 +323,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
                 if ui.small_button(crate::tl!("Import JSON")).clicked() {
                     st.state_file_open = true;
                     st.state_file_import = true;
+                    st.state_file_format = "json".into();
                     st.state_file_text.clear();
                 }
                 if ui.small_button(crate::tl!("Export JSON")).clicked() {
