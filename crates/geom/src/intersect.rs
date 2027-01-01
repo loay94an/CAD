@@ -1,4 +1,4 @@
-use crate::{Arc, Circle, Ellipse, EPS, Line, Segment, Vec2};
+use crate::{Arc, Circle, EPS, Ellipse, Line, Segment, Vec2};
 
 /// Intersection of two infinite lines through (a1,a2) and (b1,b2), with parameters on each.
 pub fn line_line_infinite(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) -> Option<(Vec2, f64, f64)> {
