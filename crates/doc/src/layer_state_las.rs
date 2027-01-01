@@ -114,8 +114,14 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
                     let raw = i16::try_from(raw).map_err(|_| "invalid .las lineweight".to_string())?;
                     lineweight = Some(Lineweight::from_dxf(raw));
                 }
-                6 => linetype = Some(value.clone()),
-                2 => plot_style = Some(value.clone()),
+                6 => {
+                    if value.chars().any(char::is_control) { return Err("invalid .las linetype name".into()); }
+                    linetype = Some(value.clone());
+                }
+                2 => {
+                    if value.chars().any(char::is_control) { return Err("invalid .las plot-style name".into()); }
+                    plot_style = Some(value.clone());
+                }
                 440 => transparency = Some(transparency_from_las(parse_i32(value, 440)?)?),
                 300 if value.is_empty() => {}
                 300 => return Err("colour-book layer colours (group 300) are not supported yet".into()),
@@ -179,6 +185,9 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
         valid_name(&layer.name, "layer name")?;
         if !layer.description.is_empty() {
             return Err(format!("layer {} has a description that .las cannot preserve", layer.name));
+        }
+        if layer.linetype.chars().any(char::is_control) || layer.plot_style.chars().any(char::is_control) {
+            return Err(format!("layer {} has an invalid linetype or plot-style name", layer.name));
         }
         if layer.transparency > 90 {
             return Err(format!("layer {} has an unsupported transparency percentage", layer.name));
