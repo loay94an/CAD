@@ -92,7 +92,6 @@ pub(crate) fn trim_other(k: &EntityKind, cut: &[Segment], pick: Vec2) -> Result<
         EntityKind::Ellipse(e) => {
             let ge = ellipse_of(e);
             let full = Ellipse { start: 0.0, end: TAU, ..ge };
-            let eval = |t: f64| full.at_param(t);
             let params: Vec<f64> = ellipse_hits(&full, cut).into_iter().map(norm_angle).collect();
             if ge.is_full() {
                 let mut ps = params;
@@ -178,7 +177,6 @@ pub(crate) fn extend_other(k: &EntityKind, cut: &[Segment], pick: Vec2) -> Resul
             }
             let full = Ellipse { start: 0.0, end: TAU, ..ge };
             let from_end = pick.dist(ge.at_param(ge.end)) < pick.dist(ge.at_param(ge.start));
-            let eval = |t: f64| full.at_param(t);
             let hits: Vec<f64> = ellipse_hits(&full, cut)
                 .into_iter()
                 .map(norm_angle)
