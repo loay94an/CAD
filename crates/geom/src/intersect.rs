@@ -1,4 +1,4 @@
-use crate::{Arc, Circle, EPS, Line, Segment, Vec2};
+use crate::{Arc, Circle, Ellipse, EPS, Line, Segment, Vec2};
 
 /// Intersection of two infinite lines through (a1,a2) and (b1,b2), with parameters on each.
 pub fn line_line_infinite(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) -> Option<(Vec2, f64, f64)> {
@@ -51,6 +51,40 @@ pub fn line_circle(l: &Line, c: &Circle) -> Vec<(Vec2, f64)> {
     // Construct the intersections around the foot, not from a tiny change
     // to t on a very long line (which loses the small distance again).
     vec![(foot - step, t1), (foot + step, t2)]
+}
+
+/// Intersections of an infinite line with an ellipse (or elliptical arc's supporting ellipse).
+///
+/// The returned parameter is measured on the input line. Ellipse coordinates are normalized
+/// through the conjugate semi-diameter basis, then solved as a unit-circle intersection. This
+/// avoids tessellation-dependent misses and keeps the calculation stable for rotated ellipses.
+pub fn line_ellipse(line: &Line, ellipse: &Ellipse) -> Vec<(Vec2, f64)> {
+    let major = ellipse.major;
+    let minor = ellipse.minor();
+    let det = major.cross(minor);
+    if !(ellipse.center.is_finite()
+        && major.is_finite()
+        && minor.is_finite()
+        && ellipse.ratio.is_finite()
+        && ellipse.ratio > 0.0
+        && det.is_finite()
+        && det.abs() > f64::MIN_POSITIVE)
+    {
+        return Vec::new();
+    }
+
+    let to_local = |point: Vec2| {
+        let relative = point - ellipse.center;
+        Vec2::new(relative.cross(minor) / det, major.cross(relative) / det)
+    };
+    let local_line = Line::new(to_local(line.a), to_local(line.b));
+    line_circle(&local_line, &Circle::new(Vec2::ZERO, 1.0))
+        .into_iter()
+        .filter_map(|(point, t)| {
+            let world = ellipse.center + major * point.x + minor * point.y;
+            world.is_finite().then_some((world, t))
+        })
+        .collect()
 }
 
 /// Intersections of two full circles.
