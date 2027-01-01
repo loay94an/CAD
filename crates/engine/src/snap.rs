@@ -1216,6 +1216,38 @@ mod tests {
     }
 
     #[test]
+    fn intersection_snap_on_rotated_ellipse_uses_exact_line_hit() {
+        let mut d = Drawing::new_imperial();
+        d.add(
+            &Space::Model,
+            Common::default(),
+            EntityKind::Ellipse(cadcraft_doc::Ellipse {
+                center: Vec3::new(7.0, -11.0, 0.0),
+                major: Vec3::new(3.0, 4.0, 0.0),
+                ratio: 0.5,
+                start: 0.0,
+                end: std::f64::consts::TAU,
+            }),
+        )
+        .unwrap();
+        d.add(
+            &Space::Model,
+            Common::default(),
+            EntityKind::Line(Line {
+                a: Vec3::new(-20.0, -11.0, 0.0),
+                b: Vec3::new(30.0, -11.0, 0.0),
+            }),
+        )
+        .unwrap();
+
+        let extent = 25.0 / 73.0_f64.sqrt();
+        let expected = Vec2::new(7.0 + extent, -11.0);
+        let hit = osnap(&d, &Space::Model, expected + Vec2::new(0.02, 0.0), 0.1, mode::INT, None, false).unwrap();
+        assert_eq!(hit.mode, mode::INT);
+        assert!(hit.point.near(expected, 1e-8), "{hit:?}");
+    }
+
+    #[test]
     fn intersection() {
         let d = drawing();
         let h = osnap(&d, &Space::Model, Vec2::new(5.2, 0.2), 0.5, mode::INT, None, false).unwrap();
