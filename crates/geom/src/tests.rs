@@ -226,6 +226,30 @@ fn line_ellipse_intersections_detect_tangency_and_reject_invalid_ellipses() {
 }
 
 #[test]
+fn ellipse_closest_point_refines_on_the_true_curve() {
+    let ellipse = Ellipse::full(Vec2::ZERO, Vec2::new(4.0, 0.0), 0.5);
+    assert!(ellipse.closest(Vec2::new(6.0, 0.0)).near(Vec2::new(4.0, 0.0), 1e-8));
+    assert!(ellipse.closest(Vec2::new(0.0, 3.0)).near(Vec2::new(0.0, 2.0), 1e-8));
+    let from_center = ellipse.closest(Vec2::ZERO);
+    assert!((from_center.len() - 2.0).abs() < 1e-8, "{from_center:?}");
+
+    let rotated = Ellipse::full(Vec2::new(7.0, -11.0), Vec2::new(3.0, 4.0), 0.5);
+    let query = Vec2::new(15.0, 8.0);
+    let closest = rotated.closest(query);
+    let parameter = rotated.param_of(closest);
+    assert!(rotated.at_param(parameter).near(closest, 1e-8));
+    let tangent = -rotated.major * parameter.sin() + rotated.minor() * parameter.cos();
+    assert!((closest - query).dot(tangent).abs() < 1e-6, "closest={closest:?}, tangent={tangent:?}");
+}
+
+#[test]
+fn elliptical_arc_closest_point_respects_its_endpoints() {
+    let arc = Ellipse { center: Vec2::ZERO, major: Vec2::new(4.0, 0.0), ratio: 0.5, start: 0.0, end: PI / 2.0 };
+    assert!(arc.closest(Vec2::new(-10.0, 0.0)).near(arc.at_param(arc.start), 1e-8));
+    assert!(arc.closest(Vec2::new(0.0, 10.0)).near(arc.at_param(arc.end), 1e-8));
+}
+
+#[test]
 fn ellipse_points() {
     let e = Ellipse::full(Vec2::ZERO, Vec2::new(4.0, 0.0), 0.5);
     assert!(e.at_param(PI / 2.0).near(Vec2::new(0.0, 2.0), 1e-9));
