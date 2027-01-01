@@ -230,7 +230,7 @@ fn exact_ellipse_line_hits(a: &Prim, b: &Prim) -> Option<Vec<Vec2>> {
         (Prim::Ellipse(ellipse), Prim::Seg(Segment::Line(line))) | (Prim::Seg(Segment::Line(line)), Prim::Ellipse(ellipse)) => (ellipse, line),
         _ => return None,
     };
-    let geometry = Ellipse { center: ellipse.center.xy(), major: ellipse.major.xy(), ratio: ellipse.ratio, start: ellipse.start, end: ellipse.end };
+    let geometry = Ellipse { center: ellipse.center, major: ellipse.major, ratio: ellipse.ratio, start: ellipse.start, end: ellipse.end };
     Some(
         line_ellipse(line, &geometry)
             .into_iter()
