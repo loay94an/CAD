@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#22282f">
   <title>CADCraft</title>
+  <script>
+    // Trunk dispatches this event when the generated WebAssembly module cannot initialize.
+    // Keep a readable diagnostic on screen instead of leaving mobile users on an endless loader.
+    window.addEventListener("TrunkApplicationStartupFailed", (event) => {
+      const loading = document.getElementById("cadcraft_loading");
+      if (!loading) return;
+      const detail = event.detail && event.detail.error;
+      const message = detail && (detail.message || String(detail));
+      loading.textContent = message
+        ? "CADCraft could not load: " + message
+        : "CADCraft could not load its WebAssembly module. Check browser compatibility and reload.";
+      loading.style.pointerEvents = "auto";
+      loading.style.padding = "24px";
+      loading.style.textAlign = "center";
+      loading.setAttribute("role", "alert");
+      console.error("CADCraft WebAssembly startup failed", detail || event);
+    });
+  </script>
   <link data-trunk rel="rust" data-bin="cadcraft-web" data-wasm-opt="z" data-weak-refs />
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #22282f; }
