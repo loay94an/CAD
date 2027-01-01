@@ -60,8 +60,10 @@ pub(super) enum Stage {
     /// "Enter states to change" for the state `name`: one Save makes on Enter, or one Edit
     /// changes (`edit`).
     Toggles { name: String, mask: u32, edit: bool },
+    /// Export asks for the saved state before its file path.
+    ExportName,
     /// Import or export a layer-state file by path (desktop); the manager command also accepts text on web.
-    FilePath { import: bool },
+    FilePath { import: bool, name: Option<String> },
 }
 
 impl Stage {
@@ -71,8 +73,9 @@ impl Stage {
             Stage::SaveName | Stage::RenameTo(_) => Prompt::new("Enter new layer state name", NAME),
             Stage::Pick(p) => Prompt::new(format!("Enter name of layer state to {}", p.verb()), NAME).kw(&["?"]),
             Stage::Toggles { .. } => Prompt::new("Enter states to change", KW).kw(&TOGGLES.map(|t| t.0)),
-            Stage::FilePath { import: true } => Prompt::new("Enter layer state file to import", NAME),
-            Stage::FilePath { import: false } => Prompt::new("Enter layer state file to export", NAME),
+            Stage::ExportName => Prompt::new("Enter name of layer state to export", NAME),
+            Stage::FilePath { import: true, .. } => Prompt::new("Enter layer state file to import", NAME),
+            Stage::FilePath { import: false, .. } => Prompt::new("Enter layer state file to export", NAME),
         }
     }
 
@@ -107,11 +110,23 @@ impl Stage {
                 }
                 Stage::Option
             }
-            Stage::FilePath { import } => {
+            Stage::ExportName => match text {
+                None => Stage::Option,
+                Some(name) if s.doc().is_ok_and(|d| state_index(d, &name).is_some()) => Stage::FilePath { import: false, name: Some(name) },
+                Some(name) => {
+                    s.echo(format!("No layer state named \"{name}\"."));
+                    Stage::ExportName
+                }
+            },
+            Stage::FilePath { import, name } => {
                 if let Some(path) = text {
                     let action = if import { "load" } else { "save" };
-                    if run(s, "layerstatesmanager", &json!({ "action": action, "path": path })) {
-                        s.echo(if import { "Layer states imported." } else { "Layer states exported." });
+                    let mut args = json!({ "action": action, "path": path });
+                    if let Some(name) = name {
+                        args["name"] = json!(name);
+                    }
+                    if run(s, "layerstatesmanager", &args) {
+                        s.echo(if import { "Layer states imported." } else { "Layer state exported." });
                     }
                 }
                 Stage::Option
@@ -150,8 +165,8 @@ fn option(s: &mut Session, k: &str) -> Stage {
         "Edit" => Stage::Pick(Pick::Edit),
         "Name" => Stage::Pick(Pick::Name),
         "Delete" => Stage::Pick(Pick::Delete),
-        "Import" => Stage::FilePath { import: true },
-        "EXport" => Stage::FilePath { import: false },
+        "Import" => Stage::FilePath { import: true, name: None },
+        "EXport" => Stage::ExportName,
         other => {
             s.echo(format!("-LAYER stAte {other} is not available yet."));
             Stage::Option
