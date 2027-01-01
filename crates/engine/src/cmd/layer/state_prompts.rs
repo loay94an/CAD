@@ -121,7 +121,7 @@ impl Stage {
             Stage::FilePath { import, name } => {
                 if let Some(path) = text {
                     let action = if import { "load" } else { "save" };
-                    let mut args = json!({ "action": action, "path": path });
+                    let mut args = json!({ "action": action, "path": path, "format": "las" });
                     if let Some(name) = name {
                         args["name"] = json!(name);
                     }
