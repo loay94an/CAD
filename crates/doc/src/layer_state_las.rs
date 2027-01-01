@@ -108,7 +108,11 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
                 }
                 370 => {
                     let raw = parse_i32(value, 370)?;
-                    lineweight = Some(Lineweight::from_dxf(i16::try_from(raw).map_err(|_| "invalid .las lineweight".to_string())?));
+                    if !(-3..=211).contains(&raw) {
+                        return Err(format!("unsupported .las lineweight value {raw}"));
+                    }
+                    let raw = i16::try_from(raw).map_err(|_| "invalid .las lineweight".to_string())?;
+                    lineweight = Some(Lineweight::from_dxf(raw));
                 }
                 6 => linetype = Some(value.clone()),
                 2 => plot_style = Some(value.clone()),
