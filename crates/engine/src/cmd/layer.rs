@@ -904,6 +904,26 @@ mod tests {
         assert_eq!(on_layer("B"), 2);
     }
     #[test]
+    fn layer_states_manager_round_trips_native_las_text() {
+        let mut source = Session::new();
+        source.execute("layer.new", &json!({ "name": "Walls", "color": 3 })).unwrap();
+        source.execute("layer.current", &json!({ "name": "Walls" })).unwrap();
+        source.execute("layerstate.save", &json!({ "name": "Office" })).unwrap();
+        let exported = source.execute("layerstatesmanager", &json!({ "action": "export", "name": "Office", "format": "las" })).unwrap();
+        let text = exported["text"].as_str().unwrap().to_string();
+        assert!(text.contains("LAYERSTATEDICTIONARY"));
+
+        let mut target = Session::new();
+        let imported = target.execute("layerstatesmanager", &json!({ "action": "import", "text": text })).unwrap();
+        assert_eq!(imported["imported"], 1);
+        let state = target.doc().unwrap().layer_states.iter().find(|state| state.name == "Office").unwrap();
+        assert!(state.layers.iter().any(|layer| layer.name == "Walls" && layer.color == Color::Index(3)));
+        let round_trip = target.execute("layerstatesmanager", &json!({ "action": "export", "name": "Office", "format": "las" })).unwrap();
+        assert_eq!(round_trip["format"], "las");
+        assert!(round_trip["text"].as_str().unwrap().contains("LAYERSTATEDICTIONARY"));
+    }
+
+    #[test]
     fn layer_states_manager_exports_imports_and_merges_by_name() {
         let mut source = Session::new();
         source.execute("layer.new", &json!({ "name": "Walls", "color": 3 })).unwrap();
