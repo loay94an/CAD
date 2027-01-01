@@ -383,21 +383,6 @@ fn golden_minimum(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> (f64, f64)
     (t, f(t))
 }
 
-/// The nearest point to `p` on a polyline (through tessellated points).
-pub(crate) fn nearest_on_polyline(pts: &[Vec2], p: Vec2) -> Option<Vec2> {
-    let mut best: Option<(f64, Vec2)> = None;
-    for w in pts.windows(2) {
-        if let [a, b] = w {
-            let c = Line::new(*a, *b).closest(p);
-            let d = c.dist(p);
-            if best.is_none_or(|(bd, _)| d < bd) {
-                best = Some((d, c));
-            }
-        }
-    }
-    best.map(|(_, c)| c).or_else(|| pts.first().copied())
-}
-
 /// A primitive segment: a line or an arc (polyline pieces, boundary loops, offsets).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Segment {
