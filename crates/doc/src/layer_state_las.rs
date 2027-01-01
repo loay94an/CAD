@@ -150,9 +150,6 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         layers.push(layer);
     }
     if layers.is_empty() { return Err("the .las file contains no layer records".into()); }
-    if !current.is_empty() && !layers.iter().any(|layer| layer.name.eq_ignore_ascii_case(current)) {
-        return Err(format!("current layer {current} is not included in the .las state"));
-    }
     Ok(LayerState { name: name.clone(), layers, mask, current: current.clone(), description: description.clone() })
 }
 
@@ -168,9 +165,6 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
     }
     if !state.current.is_empty() {
         valid_name(&state.current, "current layer name")?;
-        if !state.layers.iter().any(|layer| layer.name.eq_ignore_ascii_case(&state.current)) {
-            return Err("the current layer must be included in the .las export".into());
-        }
     }
     let mut out = String::new();
     let mut push = |code: i32, value: &str| { out.push_str(&format!("{code}\n{value}\n")); };
