@@ -57,6 +57,28 @@ fn refine_hit(eval: &dyn Fn(f64) -> Vec2, c: &Segment, t0: f64, t1: f64, guess: 
     (a + b) / 2.0
 }
 
+/// Exact line/ellipse intersections; arc cutters retain the existing refined sampled path.
+fn ellipse_hits(ellipse: &Ellipse, cut: &[Segment]) -> Vec<f64> {
+    let mut params = Vec::new();
+    let samples = ellipse_samples(ellipse);
+    let eval = |t: f64| ellipse.at_param(t);
+    for cutter in cut {
+        match cutter {
+            Segment::Line(line) => {
+                for (point, line_t) in cadcraft_geom::line_ellipse(line, ellipse) {
+                    if (-1e-9..=1.0 + 1e-9).contains(&line_t) {
+                        params.push(ellipse.param_of(point));
+                    }
+                }
+            }
+            Segment::Arc { .. } => {
+                params.extend(hits_on(&eval, &samples, std::slice::from_ref(cutter)));
+            }
+        }
+    }
+    params
+}
+
 fn ellipse_samples(ge: &Ellipse) -> Vec<f64> {
     let n = 720usize;
     let sw = ge.sweep();
@@ -71,7 +93,7 @@ pub(crate) fn trim_other(k: &EntityKind, cut: &[Segment], pick: Vec2) -> Result<
             let ge = ellipse_of(e);
             let full = Ellipse { start: 0.0, end: TAU, ..ge };
             let eval = |t: f64| full.at_param(t);
-            let params: Vec<f64> = hits_on(&eval, &ellipse_samples(&ge), cut).into_iter().map(norm_angle).collect();
+            let params: Vec<f64> = ellipse_hits(&full, cut).into_iter().map(norm_angle).collect();
             if ge.is_full() {
                 let mut ps = params;
                 ps.sort_by(f64::total_cmp);
@@ -157,7 +179,7 @@ pub(crate) fn extend_other(k: &EntityKind, cut: &[Segment], pick: Vec2) -> Resul
             let full = Ellipse { start: 0.0, end: TAU, ..ge };
             let from_end = pick.dist(ge.at_param(ge.end)) < pick.dist(ge.at_param(ge.start));
             let eval = |t: f64| full.at_param(t);
-            let hits: Vec<f64> = hits_on(&eval, &ellipse_samples(&full), cut)
+            let hits: Vec<f64> = ellipse_hits(&full, cut)
                 .into_iter()
                 .map(norm_angle)
                 .filter(|t| !cadcraft_geom::angle_in_sweep(*t, ge.start, ge.end))
