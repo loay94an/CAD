@@ -27,6 +27,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Check out the web font assets
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: 1e673feb67de59af0a2449277c7381822247298a
+          path: craft-fonts
+
       - name: Install Rust and WebAssembly target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -43,6 +50,9 @@ jobs:
 
       - name: Build CADCraft for the browser
         working-directory: apps/cadcraft-web
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_REQUIRED: "1"
         run: trunk build --release
 
       - name: Configure Pages
