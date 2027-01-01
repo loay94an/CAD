@@ -37,10 +37,11 @@ fn parse_i32(value: &str, code: i32) -> std::result::Result<i32, String> {
 
 fn transparency_from_las(value: i32) -> std::result::Result<u8, String> {
     if value == 0 { return Ok(0); }
-    if value < 0 || (value as u32) & 0x0200_0000 == 0 {
+    let packed = u32::try_from(value).map_err(|_| format!("unsupported .las transparency value {value}"))?;
+    if packed & 0x0200_0000 == 0 {
         return Err(format!("unsupported .las transparency value {value}"));
     }
-    let alpha = (value as u32 & 0xff) as u8;
+    let alpha = u8::try_from(packed & 0xff).map_err(|_| "invalid .las transparency alpha".to_string())?;
     let percent = (u16::from(255 - alpha) * 100 + 127) / 255;
     u8::try_from(percent.min(90)).map_err(|_| "invalid .las transparency percentage".into())
 }
@@ -122,14 +123,15 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         let flags = flags.ok_or_else(|| format!("layer {layer_name} has no flags (group 90)"))?;
         if !(0..=31).contains(&flags) { return Err(format!("layer {layer_name} has unsupported flag bits {flags}")); }
         let aci = aci.ok_or_else(|| format!("layer {layer_name} has no colour (group 62)"))?;
-        if aci == 0 || aci.abs() > 255 { return Err(format!("layer {layer_name} has invalid ACI colour {aci}")); }
+        let aci_abs = aci.checked_abs().ok_or_else(|| format!("layer {layer_name} has invalid ACI colour {aci}"))?;
+        if aci_abs == 0 || aci_abs > 255 { return Err(format!("layer {layer_name} has invalid ACI colour {aci}")); }
         let mut layer = Layer::new(&layer_name);
         layer.on = !(flags & 1 != 0 || aci < 0);
         layer.frozen = flags & 2 != 0;
         layer.locked = flags & 4 != 0;
         layer.plot = flags & 8 != 0;
         layer.vp_freeze_new = flags & 16 != 0;
-        let aci = i16::try_from(aci.abs()).map_err(|_| "invalid .las ACI colour".to_string())?;
+        let aci = i16::try_from(aci_abs).map_err(|_| "invalid .las ACI colour".to_string())?;
         layer.color = true_color.map_or_else(|| Color::from_aci(aci), Color::True);
         layer.lineweight = lineweight.ok_or_else(|| format!("layer {layer_name} has no lineweight (group 370)"))?;
         layer.linetype = linetype.ok_or_else(|| format!("layer {layer_name} has no linetype (group 6)"))?;
@@ -150,6 +152,10 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
         return Err("a .las export must contain between 1 and 4096 layers".into());
     }
     valid_name(&state.name, "layer-state name")?;
+    i32::try_from(state.mask).map_err(|_| "the .las restore mask exceeds the signed 32-bit range".to_string())?;
+    if state.description.chars().any(char::is_control) {
+        return Err("the .las format cannot preserve control characters in the state description".into());
+    }
     if !state.current.is_empty() {
         valid_name(&state.current, "current layer name")?;
         if !state.layers.iter().any(|layer| layer.name.eq_ignore_ascii_case(&state.current)) {
@@ -167,6 +173,12 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
     push(302, &state.current);
     for layer in &state.layers {
         valid_name(&layer.name, "layer name")?;
+        if !layer.description.is_empty() {
+            return Err(format!("layer {} has a description that .las cannot preserve", layer.name));
+        }
+        if layer.transparency > 90 {
+            return Err(format!("layer {} has an unsupported transparency percentage", layer.name));
+        }
         let mut flags = 0i32;
         if !layer.on { flags |= 1; }
         if layer.frozen { flags |= 2; }
@@ -182,7 +194,7 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
         if let Color::True(rgb) = layer.color { push(420, &rgb.to_u32().to_string()); }
         push(370, &layer.lineweight.to_dxf().to_string());
         push(6, &layer.linetype);
-        if !layer.plot_style.is_empty() { push(2, &layer.plot_style); }
+        push(2, &layer.plot_style);
         push(440, &transparency_to_las(layer.transparency).to_string());
     }
     if out.len() > MAX_LAS_FILE { return Err("the .las export is too large".into()); }
