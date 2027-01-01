@@ -336,13 +336,13 @@ impl Ellipse {
         }
 
         let full = self.is_full();
-        for i in 0..=SAMPLES {
+        for (i, current) in values.iter().enumerate() {
             if !full && (i == 0 || i == SAMPLES) {
                 continue;
             }
             let previous = if i == 0 { values[SAMPLES - 1] } else { values[i - 1] };
             let next = if i == SAMPLES { values[1] } else { values[i + 1] };
-            if values[i] > previous || values[i] > next {
+            if *current > previous || *current > next {
                 continue;
             }
             let center = self.start + step * i as f64;
