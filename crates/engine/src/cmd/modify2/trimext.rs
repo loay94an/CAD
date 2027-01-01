@@ -177,11 +177,8 @@ pub(crate) fn extend_other(k: &EntityKind, cut: &[Segment], pick: Vec2) -> Resul
             }
             let full = Ellipse { start: 0.0, end: TAU, ..ge };
             let from_end = pick.dist(ge.at_param(ge.end)) < pick.dist(ge.at_param(ge.start));
-            let hits: Vec<f64> = ellipse_hits(&full, cut)
-                .into_iter()
-                .map(norm_angle)
-                .filter(|t| !cadcraft_geom::angle_in_sweep(*t, ge.start, ge.end))
-                .collect();
+            let hits: Vec<f64> =
+                ellipse_hits(&full, cut).into_iter().map(norm_angle).filter(|t| !cadcraft_geom::angle_in_sweep(*t, ge.start, ge.end)).collect();
             let t = if from_end {
                 hits.iter().copied().min_by(|x, y| ccw_sweep(ge.end, *x).total_cmp(&ccw_sweep(ge.end, *y)))
             } else {
