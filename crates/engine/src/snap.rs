@@ -230,19 +230,12 @@ fn exact_ellipse_line_hits(a: &Prim, b: &Prim) -> Option<Vec<Vec2>> {
         (Prim::Ellipse(ellipse), Prim::Seg(Segment::Line(line))) | (Prim::Seg(Segment::Line(line)), Prim::Ellipse(ellipse)) => (ellipse, line),
         _ => return None,
     };
-    let geometry = Ellipse {
-        center: ellipse.center.xy(),
-        major: ellipse.major.xy(),
-        ratio: ellipse.ratio,
-        start: ellipse.start,
-        end: ellipse.end,
-    };
+    let geometry = Ellipse { center: ellipse.center.xy(), major: ellipse.major.xy(), ratio: ellipse.ratio, start: ellipse.start, end: ellipse.end };
     Some(
         line_ellipse(line, &geometry)
             .into_iter()
             .filter(|(point, t)| {
-                (-1e-9..=1.0 + 1e-9).contains(t)
-                    && cadcraft_geom::angle_in_sweep(geometry.param_of(*point), geometry.start, geometry.end)
+                (-1e-9..=1.0 + 1e-9).contains(t) && cadcraft_geom::angle_in_sweep(geometry.param_of(*point), geometry.start, geometry.end)
             })
             .map(|(point, _)| point)
             .collect(),
@@ -1230,15 +1223,7 @@ mod tests {
             }),
         )
         .unwrap();
-        d.add(
-            &Space::Model,
-            Common::default(),
-            EntityKind::Line(Line {
-                a: Vec3::new(-20.0, -11.0, 0.0),
-                b: Vec3::new(30.0, -11.0, 0.0),
-            }),
-        )
-        .unwrap();
+        d.add(&Space::Model, Common::default(), EntityKind::Line(Line { a: Vec3::new(-20.0, -11.0, 0.0), b: Vec3::new(30.0, -11.0, 0.0) })).unwrap();
 
         let extent = 25.0 / 73.0_f64.sqrt();
         let expected = Vec2::new(7.0 + extent, -11.0);
