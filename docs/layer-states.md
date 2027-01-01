@@ -12,7 +12,7 @@ A layer state stores the selected layer properties, the restoring mask, the curr
 
 The interactive `-LAYER stAte Import` option asks for a file path; `EXport` first asks for the saved state name, then the file path. Both use this manager on desktop. A `.las` extension selects native AutoCAD format; other extensions default to CADCraft JSON. On WebAssembly, pass text to `load` and omit `path` from `save`; set `format: "las"` for native text exchange.
 
-The Layer Properties Manager also offers **Import JSON** and **Export JSON**. These open a responsive text panel: paste a file's JSON to import it, or copy the generated JSON to keep a separate backup. This path works in the browser and on touch devices without a filesystem picker.
+The Layer Properties Manager offers **Import JSON** / **Export JSON** for the CADCraft backup format and **Import LAS** / **Export LAS** for native AutoCAD exchange. These open a responsive text panel: paste or copy the selected format's text. LAS export uses the selected saved state; JSON export includes all states. This works in the browser and on touch devices without a filesystem picker.
 
 ## File format
 
@@ -49,4 +49,4 @@ The .las format is not a formally published interchange specification and varies
 
 ## Compatibility note
 
-The JSON interchange file is CADCraft's own documented format (suggested extension: `.ccstate.json`); it is not an Autodesk `.las` binary file. DXF/DWG remain the route for preserving layer states inside drawing files.
+The JSON interchange file is CADCraft's own documented format (suggested extension: `.ccstate.json`); it is not an Autodesk text `.las` layer-state file or a binary LAS point-cloud file. DXF/DWG remain the route for preserving layer states inside drawing files.
