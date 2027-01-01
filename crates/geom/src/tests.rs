@@ -245,7 +245,7 @@ fn ellipse_closest_point_refines_on_the_true_curve() {
 #[test]
 fn elliptical_arc_closest_point_respects_its_endpoints() {
     let arc = Ellipse { center: Vec2::ZERO, major: Vec2::new(4.0, 0.0), ratio: 0.5, start: 0.0, end: PI / 2.0 };
-    assert!(arc.closest(Vec2::new(-10.0, 0.0)).near(arc.at_param(arc.start), 1e-8));
+    assert!(arc.closest(Vec2::new(10.0, 0.0)).near(arc.at_param(arc.start), 1e-8));
     assert!(arc.closest(Vec2::new(0.0, 10.0)).near(arc.at_param(arc.end), 1e-8));
 }
 
