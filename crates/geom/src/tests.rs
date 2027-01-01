@@ -202,6 +202,30 @@ fn closed_spline_is_smooth_at_the_seam() {
 }
 
 #[test]
+fn line_ellipse_intersections_are_analytic_for_rotated_ellipses() {
+    let ellipse = Ellipse::full(Vec2::new(7.0, -11.0), Vec2::new(3.0, 4.0), 0.5);
+    let horizontal = Line::new(Vec2::new(-20.0, -11.0), Vec2::new(30.0, -11.0));
+    let hits = line_ellipse(&horizontal, &ellipse);
+    assert_eq!(hits.len(), 2, "{hits:?}");
+    let extent = 13.0_f64.sqrt();
+    assert!(hits.iter().all(|(p, _)| (p.y + 11.0).abs() < 1e-10 && (p.x - 7.0).abs() <= extent + 1e-10));
+    assert!((hits[0].0.x - (7.0 - extent)).abs() < 1e-9, "{hits:?}");
+    assert!((hits[1].0.x - (7.0 + extent)).abs() < 1e-9, "{hits:?}");
+}
+
+#[test]
+fn line_ellipse_intersections_detect_tangency_and_reject_invalid_ellipses() {
+    let ellipse = Ellipse::full(Vec2::ZERO, Vec2::new(3.0, 4.0), 0.5);
+    let tangent_x = 13.0_f64.sqrt();
+    let tangent = Line::new(Vec2::new(tangent_x, -10.0), Vec2::new(tangent_x, 10.0));
+    let hits = line_ellipse(&tangent, &ellipse);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!((hits[0].0.x - tangent_x).abs() < 1e-9);
+    assert!(line_ellipse(&tangent, &Ellipse { ratio: 0.0, ..ellipse }).is_empty());
+    assert!(line_ellipse(&tangent, &Ellipse { ratio: f64::NAN, ..ellipse }).is_empty());
+}
+
+#[test]
 fn ellipse_points() {
     let e = Ellipse::full(Vec2::ZERO, Vec2::new(4.0, 0.0), 0.5);
     assert!(e.at_param(PI / 2.0).near(Vec2::new(0.0, 2.0), 1e-9));
