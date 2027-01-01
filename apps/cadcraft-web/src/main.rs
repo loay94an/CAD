@@ -178,7 +178,11 @@ mod web {
                     options,
                     Box::new(move |cc| {
                         // Embedded, the host sends the drawing: start on the Start tab, not Drawing1.
-                        let session = if app_bridge.is_some() { Session::empty() } else { crate::browser_recovery::restore_session().unwrap_or_else(Session::new) };
+                        let session = if app_bridge.is_some() {
+                            Session::empty()
+                        } else {
+                            crate::browser_recovery::restore_session().unwrap_or_else(Session::new)
+                        };
                         let control = crate::api::install(cc.egui_ctx.clone());
                         let mut app = CadApp::new(session, services()).with_control(control);
                         app.system_languages =
