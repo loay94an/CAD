@@ -340,10 +340,28 @@ fn handle_scroll_zoom(app: &mut CadApp, ui: &mut egui::Ui, nav: &Navigation<'_>,
         let about = nav.xf.to_world(at);
         let _ = app.session.zoom_about(factor, about);
     }
+    // Touch screens have no middle mouse button. A two-finger drag therefore pans the
+    // drawing, while the same gesture's distance change continues to drive pinch zoom below.
+    // Keep this scoped to the canvas so a two-finger gesture over a palette or dialog does not
+    // move the drawing behind it.
+    let multi_touch = ui.input(|i| i.multi_touch());
+    if inside
+        && let Some(touch) = multi_touch
+        && touch.translation_delta != egui::Vec2::ZERO
+        && let Ok(st) = app.session.state_mut()
+    {
+        let view = st.view();
+        st.set_view_quiet(cadcraft_engine::View {
+            center: view.center - nav.xf.screen_delta_to_world(touch.translation_delta),
+            height: view.height,
+            twist: view.twist,
+        });
+    }
     let pinch = ui.input(|i| crate::animation::zoom_delta(i, &opts, app.shows_animations()));
+    let pinch_center = p.hover_pos.or_else(|| multi_touch.map(|touch| touch.center_pos));
     if inside
         && (pinch - 1.0).abs() > 1e-4
-        && let Some(at) = p.hover_pos
+        && let Some(at) = pinch_center
     {
         let _ = app.session.zoom_about(f64::from(pinch), nav.xf.to_world(at));
     }
@@ -847,7 +865,8 @@ pub fn show(app: &mut CadApp, ui: &mut egui::Ui) {
 
     // ---------- input ----------
     let pointer = ui.input(|i| PointerInput {
-        hover_pos: i.pointer.hover_pos(),
+        // Some touch browsers expose the gesture center but no mouse-style hover position.
+        hover_pos: i.pointer.hover_pos().or_else(|| i.multi_touch().map(|touch| touch.center_pos)),
         scroll: i.smooth_scroll_delta,
         mods: i.modifiers,
         middle_down: i.pointer.middle_down(),
