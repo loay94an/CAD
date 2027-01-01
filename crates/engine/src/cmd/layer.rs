@@ -63,7 +63,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("layerstate.list", "List Layer States", run_state_list).params("{} → states").noundo(),
         CommandSpec::new("layerstatesmanager", "Layer States Manager", run_layerstatesmanager)
             .menu(&["Format", "Layer States Manager..."])
-            .params("{action?: list|load/import|save/export, name? (save one state), mode?: merge|replace (load), path? (desktop), text? (load; save without path returns text)}"),
+            .params("{action?: list|load/import|save/export, name? (save one state), mode?: merge|replace (load), format?: json|las, path? (desktop), text? (load; save without path returns text)}"),
         CommandSpec::new("layerstate.delete", "Delete Layer State", run_state_delete).params("{name}"),
         CommandSpec::new("layerstate.rename", "Rename Layer State", run_state_rename).params("{from, to}"),
         CommandSpec::new("laymrg", "Layer Merge", merge::run_laymrg)
@@ -420,13 +420,14 @@ fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
             Ok(json!({ "states": states }))
         }
         "load" | "import" => {
-            let text = match (str_param(p, "text"), str_param(p, "path")) {
+            let path = str_param(p, "path");
+            let text = match (str_param(p, "text"), path) {
                 (Some(text), _) => text.to_string(),
                 (None, Some(_path)) => {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         crate::file_access::check_read(_path).map_err(|e| bad(cmd, e))?;
-                        let bytes = crate::capped_read::read_capped(std::path::Path::new(_path), cadcraft_doc::MAX_LAYER_STATE_FILE)
+                        let bytes = crate::capped_read::read_capped(std::path::Path::new(_path), cadcraft_doc::MAX_LAS_FILE.max(cadcraft_doc::MAX_LAYER_STATE_FILE))
                             .map_err(|e| bad(cmd, format!("{_path}: {e}")))?;
                         String::from_utf8(bytes).map_err(|e| bad(cmd, format!("{_path}: {e}")))?
                     }
@@ -435,7 +436,15 @@ fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 (None, None) => return Err(bad(cmd, "`path` or `text` is required")),
             };
-            let imported = cadcraft_doc::layer_states_from_file_text(&text).map_err(|e| bad(cmd, e))?;
+            let format = str_param(p, "format")
+                .map(str::to_ascii_lowercase)
+                .or_else(|| path.and_then(|p| std::path::Path::new(p).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase)))
+                .unwrap_or_else(|| if text.contains("LAYERSTATEDICTIONARY") { "las".into() } else { "json".into() });
+            let imported = match format.as_str() {
+                "las" => vec![cadcraft_doc::layer_state_from_las_text(&text).map_err(|e| bad(cmd, e))?],
+                "json" => cadcraft_doc::layer_states_from_file_text(&text).map_err(|e| bad(cmd, e))?,
+                other => return Err(bad(cmd, format!("unsupported layer-state format `{other}` (json or las)"))),
+            };
             let mode = str_param(p, "mode").unwrap_or("merge").to_ascii_lowercase();
             if !matches!(mode.as_str(), "merge" | "replace") {
                 return Err(bad(cmd, "`mode` must be merge or replace"));
@@ -469,9 +478,19 @@ fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
                     None => d.layer_states.clone(),
                 }
             };
-            let text = cadcraft_doc::layer_states_to_file_text(&states).map_err(|e| bad(cmd, e))?;
-            match str_param(p, "path") {
-                None => Ok(json!({ "count": states.len(), "text": text })),
+            let path = str_param(p, "path");
+            let format = str_param(p, "format")
+                .map(str::to_ascii_lowercase)
+                .or_else(|| path.and_then(|p| std::path::Path::new(p).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase)))
+                .unwrap_or_else(|| "json".into());
+            let text = match format.as_str() {
+                "las" if states.len() == 1 => cadcraft_doc::layer_state_to_las_text(&states[0]).map_err(|e| bad(cmd, e))?,
+                "las" => return Err(bad(cmd, "AutoCAD .las export contains one layer state; pass `name` to select it")),
+                "json" => cadcraft_doc::layer_states_to_file_text(&states).map_err(|e| bad(cmd, e))?,
+                other => return Err(bad(cmd, format!("unsupported layer-state format `{other}` (json or las)"))),
+            };
+            match path {
+                None => Ok(json!({ "count": states.len(), "format": format, "text": text })),
                 Some(_path) => {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
