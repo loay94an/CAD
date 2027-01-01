@@ -26,6 +26,9 @@ struct LpmState {
     sort_desc: bool,
     state_name: String,
     state_sel: Option<String>,
+    state_file_open: bool,
+    state_file_import: bool,
+    state_file_text: String,
 }
 
 fn rgb32(r: Rgb) -> Color32 {
@@ -223,6 +226,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
     let sid = egui::Id::unique("lpm_state");
     let mut st: LpmState = ctx.data_mut(|d| d.get_temp(sid)).unwrap_or_default();
     let mut actions: Vec<(&str, Value)> = Vec::new();
+    let mut export_state_file = false;
     let Ok(dst) = app.session.state() else {
         *open = false;
         return;
@@ -250,15 +254,18 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
         Some(_) => "Layer Properties Manager — current viewport",
         None => "Layer Properties Manager",
     };
+    let screen = ctx.content_rect().size();
+    let window_size = vec2((screen.x - 16.0).clamp(280.0, 1180.0), (screen.y - 24.0).clamp(220.0, 440.0));
+    let min_width = (screen.x - 16.0).clamp(280.0, 640.0);
     egui::Window::new(crate::i18n::t(title))
         .id(egui::Id::unique("lpm_window"))
         .open(open)
-        .default_size(vec2(1180.0, 440.0))
-        .min_width(640.0)
+        .default_size(window_size)
+        .min_width(min_width)
         .resizable(true)
         .show(ctx, |ui| {
             // ----- tool row -----
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if icons::button(ui, Icon::Plus, 24.0, "New Layer", false).clicked() {
                     let mut n = 1;
                     while d.layer(&format!("Layer{n}")).is_some() {
@@ -312,6 +319,16 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
                     st.state_sel = Some(n);
                     st.state_name.clear();
                 }
+                if ui.small_button(crate::tl!("Import JSON")).clicked() {
+                    st.state_file_open = true;
+                    st.state_file_import = true;
+                    st.state_file_text.clear();
+                }
+                if ui.small_button(crate::tl!("Export JSON")).clicked() {
+                    st.state_file_open = true;
+                    st.state_file_import = false;
+                    export_state_file = true;
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add(egui::TextEdit::singleline(&mut st.search).hint_text(crate::tl!("Search for layer")).desired_width(160.0))
                         .on_hover_text(crate::tl!("Search for layer"));
@@ -326,7 +343,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
             });
             ui.separator();
             // A fixed-height table: the window keeps its size instead of growing to the screen.
-            let avail = 330.0;
+            let avail = (ctx.content_rect().height() - 170.0).clamp(120.0, 330.0);
             ui.horizontal_top(|ui| {
                 // Cap the row: the vertical separator below takes all the height it is offered, and a
                 // resizable window offers its whole previous height, so the window grew every frame (#29).
@@ -413,10 +430,46 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
                 );
             });
         });
-    ctx.data_mut(|dd| dd.insert_temp(sid, st));
     for (c, p) in actions {
         let _ = app.run(c, p);
     }
+    let mut import_state_file = false;
+    if st.state_file_open {
+        let screen = ctx.content_rect().size();
+        egui::Window::new(crate::tl!("Layer State JSON"))
+            .id(egui::Id::unique("layer_state_json"))
+            .open(&mut st.state_file_open)
+            .default_size(vec2((screen.x - 24.0).clamp(280.0, 640.0), (screen.y - 48.0).clamp(220.0, 480.0)))
+            .resizable(true)
+            .show(ctx, |ui| {
+                ui.label(if st.state_file_import {
+                    crate::tl!("Paste a CADCraft layer state JSON file below.")
+                } else {
+                    crate::tl!("Copy this JSON to keep a separate backup of your layer states.")
+                });
+                ui.add(egui::TextEdit::multiline(&mut st.state_file_text).desired_width(ui.available_width()).desired_rows(14).code_editor());
+                ui.horizontal(|ui| {
+                    if st.state_file_import {
+                        if ui.button(crate::tl!("Import")).clicked() {
+                            import_state_file = true;
+                        }
+                    } else if ui.button(crate::tl!("Copy JSON")).clicked() {
+                        ui.ctx().copy_text(st.state_file_text.clone());
+                    }
+                    if !st.state_file_import && ui.button(crate::tl!("Refresh")).clicked() {
+                        export_state_file = true;
+                    }
+                });
+            });
+    }
+    if export_state_file && let Ok(result) = app.run("layerstatesmanager", json!({ "action": "export" })) {
+        st.state_file_text = result["text"].as_str().unwrap_or_default().to_string();
+    }
+    if import_state_file && app.run("layerstatesmanager", json!({ "action": "import", "text": st.state_file_text.clone(), "mode": "merge" })).is_ok()
+    {
+        st.state_file_open = false;
+    }
+    ctx.data_mut(|dd| dd.insert_temp(sid, st));
 }
 
 /// One Layer Properties Manager row.

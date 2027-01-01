@@ -13,6 +13,7 @@ mod extents;
 mod format;
 mod gdt;
 mod header;
+mod layer_state_file;
 pub mod library;
 mod plotstyle;
 mod plotter;
@@ -36,6 +37,7 @@ pub use extents::{
 pub use format::Format;
 pub use gdt::*;
 pub use header::{HVal, Header};
+pub use layer_state_file::{MAX_LAYER_STATE_FILE, MAX_LAYER_STATES, layer_states_from_file_text, layer_states_to_file_text};
 pub use plotstyle::*;
 pub use plotter::*;
 pub use raster::{Raster, Rasters};

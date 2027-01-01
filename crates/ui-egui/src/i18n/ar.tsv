@@ -188,6 +188,8 @@
 	Copy	نسخ
 	Copy Full File Path	نسخ مسار الملف الكامل
 	Copy History	نسخ السجل
+	Copy JSON	نسخ JSON
+	Copy this JSON to keep a separate backup of your layer states.	انسخ JSON هذا للاحتفاظ بنسخة احتياطية مستقلة من حالات الطبقات.
 	Copy Layout	نسخ التخطيط
 	Copy Nested Objects	نسخ الكائنات المتداخلة
 	Copy Selection	نسخ التحديد
@@ -349,6 +351,7 @@
 	Exclude from new selection set	استثناء من مجموعة التحديد الجديدة
 	Explode	تفجير
 	Export	تصدير
+	Export JSON	تصدير JSON
 	Export Table	تصدير الجدول
 	Export to PDF...	تصدير إلى PDF...
 	Export...	تصدير...
@@ -438,6 +441,7 @@
 	How to apply:	كيفية التطبيق:
 	ID Point	تحديد هوية نقطة
 	Import	استيراد
+	Import JSON	استيراد JSON
 	Import...	استيراد...
 	In	داخل
 	In-window Menu Bar	شريط قوائم داخل النافذة
@@ -493,6 +497,7 @@
 	Layer Properties Manager	مدير خصائص الطبقات
 	Layer Properties Manager — current viewport	مدير خصائص الطبقات — إطار العرض الحالي
 	Layer State	حالة الطبقة
+	Layer State JSON	JSON حالة الطبقة
 	Layer States Manager...	مدير حالات الطبقات...
 	Layer Tools	أدوات الطبقات
 	Layer contains objects (double-click to make current)	تحتوي الطبقة على كائنات (انقر نقراً مزدوجاً لجعلها الحالية)
@@ -680,6 +685,7 @@
 	Parameters Manager	مدير المعلمات
 	Parametric	بارامتري
 	Paste	لصق
+	Paste a CADCraft layer state JSON file below.	الصق أدناه ملف JSON لحالات الطبقات من CADCraft.
 	Paste as Block	لصق ككتلة
 	Paste to Command Line	لصق في سطر الأوامر
 	Paste to Original Coordinates	لصق بالإحداثيات الأصلية
