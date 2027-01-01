@@ -35,6 +35,18 @@ Files are UTF-8 JSON with a version marker:
 
 The complete `LayerState` and `Layer` fields are serialized, not only the example fields above. Unknown mask bits are preserved. Files larger than 4 MiB, more than 1,024 states, empty/control-character names, and duplicate names (case-insensitive) are refused. AutoCAD-generated anonymous names such as `*A1` are preserved. A newer format version is not silently interpreted.
 
+## Native AutoCAD .las exchange
+
+CADCraft can now import and export the text-based AutoCAD Layer States Manager format (.las), separately from the CADCraft JSON format.
+
+- One saved state is stored per .las file. Use `layerstatesmanager` with `format: "las"`; for export, pass `name` to choose one state.
+- Desktop commands infer the format from a `.las` filename. Browser commands accept/present the text and can set `format: "las"` explicitly.
+- The Layer Properties Manager provides **Import LAS** and **Export LAS** for the selected state.
+- The reader supports the common group-code layout, legacy files that omit group 440, ACI and true-colour values, layer flags, lineweight, linetype, plot style and recognized transparency values.
+- The parser is bounded to 4 MiB and 4,096 layers. It rejects point-cloud LAS files, unknown layer groups, unsupported paper-space states and colour-book records rather than silently discarding information.
+
+The .las format is not a formally published interchange specification and varies between producers/releases. This implementation deliberately refuses records it cannot preserve. It should be validated against additional real AutoCAD-exported fixtures before claiming broad version compatibility.
+
 ## Compatibility note
 
 The JSON interchange file is CADCraft's own documented format (suggested extension: `.ccstate.json`); it is not an Autodesk `.las` binary file. DXF/DWG remain the route for preserving layer states inside drawing files.
