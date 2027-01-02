@@ -114,6 +114,81 @@ impl Spline {
         if wsum.abs() > 1e-300 { p / wsum } else { p }
     }
 
+    /// Closest point on the actual spline, refined within each sampled local-minimum bracket.
+    ///
+    /// Samples are distributed over non-empty knot spans (not uniformly over the whole domain),
+    /// so a narrow span cannot be skipped. The final point is evaluated on the rational curve,
+    /// rather than projected onto a tessellated chord.
+    #[expect(clippy::cast_precision_loss, reason = "Each span's sample count is capped at MAX_SAMPLES (4000).")]
+    pub fn closest(&self, point: Vec2) -> Vec2 {
+        if !point.is_finite() || !self.is_valid() || self.control.iter().any(|p| !p.is_finite()) || self.weights.iter().any(|w| !w.is_finite()) {
+            return self.control.first().copied().unwrap_or_default();
+        }
+        let (domain_lo, domain_hi) = self.domain();
+        if !domain_lo.is_finite() || !domain_hi.is_finite() || domain_hi <= domain_lo {
+            return self.control.first().copied().unwrap_or_default();
+        }
+        let spans: Vec<(f64, f64)> = self.knot_spans().collect();
+        if spans.is_empty() {
+            return self.eval_valid(domain_lo, domain_lo, domain_hi);
+        }
+        if spans.len() > MAX_SAMPLES / 2 {
+            return closest_on_control_polygon(&self.control, point);
+        }
+        if self.degree == 1 && self.weights.iter().all(|w| *w > 0.0) {
+            let mut closest = self.eval_valid(domain_lo, domain_lo, domain_hi);
+            let mut best_d = (closest - point).len2();
+            for (lo, hi) in spans {
+                let a = self.eval_valid(lo, domain_lo, domain_hi);
+                let b = self.eval_valid(hi, domain_lo, domain_hi);
+                let delta = b - a;
+                let length2 = delta.len2();
+                let t = if length2 > 1e-24 { ((point - a).dot(delta) / length2).clamp(0.0, 1.0) } else { 0.0 };
+                let candidate = a + delta * t;
+                let d = (candidate - point).len2();
+                if d.is_finite() && d < best_d {
+                    closest = candidate;
+                    best_d = d;
+                }
+            }
+            return closest;
+        }
+        let per_span = (MAX_SAMPLES / spans.len()).saturating_sub(1).min((self.degree * 4).max(16)).max(1);
+        let distance2 = |t: f64| (self.eval_valid(t, domain_lo, domain_hi) - point).len2();
+        let mut best_t = domain_lo;
+        let mut best_d = f64::INFINITY;
+
+        for (lo, hi) in spans {
+            let step = (hi - lo) / per_span as f64;
+            let mut values = Vec::with_capacity(per_span + 1);
+            for i in 0..=per_span {
+                let t = lo + step * i as f64;
+                let d = distance2(t);
+                values.push(d);
+                if d.is_finite() && d < best_d {
+                    best_t = t;
+                    best_d = d;
+                }
+            }
+            for i in 1..per_span {
+                let Some(current) = values.get(i) else { continue };
+                let Some(previous) = values.get(i - 1) else { continue };
+                let Some(next) = values.get(i + 1) else { continue };
+                if !current.is_finite() || !previous.is_finite() || !next.is_finite() || *current > *previous || *current > *next {
+                    continue;
+                }
+                let a = lo + step * (i - 1) as f64;
+                let b = lo + step * (i + 1) as f64;
+                let (t, d) = golden_minimum(&distance2, a, b);
+                if d.is_finite() && d < best_d {
+                    best_t = t;
+                    best_d = d;
+                }
+            }
+        }
+        if best_d.is_finite() { self.eval_valid(best_t, domain_lo, domain_hi) } else { self.control.first().copied().unwrap_or_default() }
+    }
+
     pub fn tessellate(&self, tol: f64) -> Vec<Vec2> {
         if !self.is_valid() {
             return self.control.clone();
@@ -282,6 +357,52 @@ impl Spline {
         let knots = self.knots.get(self.degree..=self.control.len()).unwrap_or(&[]);
         knots.windows(2).enumerate().filter_map(|(j, w)| w.first().zip(w.get(1)).map(|(a, b)| (j, *a, *b)).filter(|(_, a, b)| b > a))
     }
+}
+
+/// Bounded fallback for a pathological spline with more knot spans than the sampling budget.
+fn closest_on_control_polygon(control: &[Vec2], point: Vec2) -> Vec2 {
+    let Some(&first) = control.first() else { return Vec2::ZERO };
+    let mut closest = first;
+    let mut best_d = (first - point).len2();
+    for pair in control.windows(2) {
+        let Some((&a, &b)) = pair.first().zip(pair.get(1)) else { continue };
+        let delta = b - a;
+        let length2 = delta.len2();
+        let t = if length2 > 1e-24 { ((point - a).dot(delta) / length2).clamp(0.0, 1.0) } else { 0.0 };
+        let candidate = a + delta * t;
+        let d = (candidate - point).len2();
+        if d.is_finite() && d < best_d {
+            closest = candidate;
+            best_d = d;
+        }
+    }
+    closest
+}
+
+/// Refine a sampled local minimum on a bounded interval.
+fn golden_minimum(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> (f64, f64) {
+    const RATIO: f64 = 0.618_033_988_749_894_9;
+    let mut c = b - RATIO * (b - a);
+    let mut d = a + RATIO * (b - a);
+    let mut fc = f(c);
+    let mut fd = f(d);
+    for _ in 0..56 {
+        if fc <= fd {
+            b = d;
+            d = c;
+            fd = fc;
+            c = b - RATIO * (b - a);
+            fc = f(c);
+        } else {
+            a = c;
+            c = d;
+            fc = fd;
+            d = a + RATIO * (b - a);
+            fd = f(d);
+        }
+    }
+    let t = (a + b) / 2.0;
+    (t, f(t))
 }
 
 /// Most segments `tessellate` and `bounds` evaluate for one spline (#268: a high degree on many

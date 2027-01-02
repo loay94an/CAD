@@ -628,11 +628,15 @@ fn finish(
             }
         };
         for p in near_prims {
-            for s in prim_segments(p) {
-                consider(fix_circle(&s).closest(cursor));
-            }
-            if let Prim::Circle(c) = p {
-                consider(c.closest(cursor));
+            match p {
+                Prim::Ellipse(ellipse) => consider(ellipse.closest(cursor)),
+                Prim::Spline(spline) => consider(spline.closest(cursor)),
+                Prim::Circle(circle) => consider(circle.closest(cursor)),
+                _ => {
+                    for segment in prim_segments(p) {
+                        consider(fix_circle(&segment).closest(cursor));
+                    }
+                }
             }
         }
         if let Some((_, p)) = nb {
@@ -1206,6 +1210,21 @@ mod tests {
         assert_eq!(h.point, Vec2::new(10.0, 0.0));
         let m = osnap(&d, &Space::Model, Vec2::new(5.1, 0.1), 0.5, mode::MID, None, false).unwrap();
         assert_eq!(m.point, Vec2::new(5.0, 0.0));
+    }
+
+    #[test]
+    fn nearest_snap_on_spline_uses_the_refined_curve_point() {
+        let mut d = Drawing::new_imperial();
+        let spline = cadcraft_geom::Spline::from_control(
+            vec![Vec2::new(-4.0, 0.0), Vec2::new(-2.0, 8.0), Vec2::new(2.0, -7.0), Vec2::new(4.0, 1.0), Vec2::new(7.0, 6.0), Vec2::new(10.0, -2.0)],
+            3,
+        );
+        let cursor = spline.eval(0.371) + Vec2::new(0.03, 0.02);
+        let expected = spline.closest(cursor);
+        d.add(&Space::Model, Common::default(), EntityKind::Spline(spline)).unwrap();
+        let hit = osnap(&d, &Space::Model, cursor, 1.0, mode::NEA, None, false).unwrap();
+        assert_eq!(hit.mode, mode::NEA);
+        assert!(hit.point.near(expected, 1e-8), "hit={:?}, expected={expected:?}", hit.point);
     }
 
     #[test]
