@@ -102,7 +102,7 @@ mod tests {
                 "Mlym" => Some('\u{0D05}'),
                 "Armn" => Some('\u{0531}'),
                 "Ethi" => Some('\u{1200}'),
-                "Zsym" => Some('\u{2605}'),
+                "Zsym" => Some('\u{2303}'),
                 "Zmth" => Some('\u{2211}'),
                 "Zsye" => Some('\u{1F600}'),
                 "Latn" => Some('A'),
