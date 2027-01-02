@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
+    with:
+      # egui/eframe native test dependencies on Ubuntu.
+      packages: >-
+        libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev
+        libgl1-mesa-dev libgtk-3-dev mesa-vulkan-drivers libvulkan1
+      # Keep the same pinned Arabic font assets used by the web deployment.
+      craft-fonts-ref: 1e673feb67de59af0a2449277c7381822247298a
+      require-craft-fonts: true
+      targets: wasm32-unknown-unknown
+      tools: cargo-nextest@0.9.150
+      timeout-minutes: 100

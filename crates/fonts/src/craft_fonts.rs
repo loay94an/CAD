@@ -80,15 +80,40 @@ mod tests {
         for f in CRAFT_FONTS {
             let face = crate::ttf::find(&format!("{} {}", f.family, f.style));
             assert!(face.is_some(), "{} {} not found", f.family, f.style);
-            let sample = match f.scripts.first().copied() {
-                Some("Jpan") => '\u{3042}',
-                Some("Arab") => '\u{0628}',
-                Some("Thai") => '\u{0E01}',
-                Some("Hang" | "Kore") => '가',
-                Some("Geor") => 'ა',
-                _ => 'A',
+            // Choose real samples for each ISO 15924 script. Symbols 1 and 2 have
+            // complementary coverage, so use a verified cmap anchor for each family.
+            let sample = match f.family {
+                "Noto Sans Symbols" => Some('\u{2303}'),
+                "Noto Sans Symbols 2" => Some('\u{2715}'),
+                _ => f.scripts.iter().find_map(|script| match *script {
+                    "Jpan" => Some('\u{3042}'),
+                    "Arab" => Some('\u{0628}'),
+                    "Thai" => Some('\u{0E01}'),
+                    "Hang" | "Kore" => Some('가'),
+                    "Geor" => Some('ა'),
+                    "Hans" | "Hant" => Some('漢'),
+                    "Laoo" => Some('\u{0E81}'),
+                    "Hebr" => Some('\u{05D0}'),
+                    "Deva" => Some('\u{0905}'),
+                    "Beng" => Some('\u{0985}'),
+                    "Guru" => Some('\u{0A05}'),
+                    "Gujr" => Some('\u{0A85}'),
+                    "Orya" => Some('\u{0B05}'),
+                    "Taml" => Some('\u{0B85}'),
+                    "Telu" => Some('\u{0C05}'),
+                    "Knda" => Some('\u{0C85}'),
+                    "Mlym" => Some('\u{0D05}'),
+                    "Armn" => Some('\u{0531}'),
+                    "Ethi" => Some('\u{1200}'),
+                    "Zmth" => Some('\u{2211}'),
+                    "Zsye" => Some('\u{1F600}'),
+                    "Latn" => Some('A'),
+                    _ => None,
+                }),
             };
-            assert!(face.is_some_and(|x| x.has_glyph(sample)), "{} lacks {sample}", f.family);
+            if let Some(sample) = sample {
+                assert!(face.is_some_and(|x| x.has_glyph(sample)), "{} lacks {sample}", f.family);
+            }
         }
         if CRAFT_FONTS.iter().any(|f| f.scripts.contains(&"Jpan")) {
             let sh = crate::shape_stroke("\u{65E5}\u{672C}", 1.0, 1.0, 0.0);
