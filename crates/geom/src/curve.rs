@@ -319,10 +319,18 @@ impl Ellipse {
 
         // A thin ellipse can have a very narrow nearest-point basin. Increase the
         // bounded scan density with eccentricity, while keeping ordinary circles cheap.
-        const BASE_SAMPLES: usize = 96;
-        const MAX_SAMPLES: usize = 1024;
         let aspect = self.ratio.min(1.0 / self.ratio).clamp(1e-12, 1.0);
-        let samples = (BASE_SAMPLES as f64 / aspect.sqrt()).ceil().clamp(BASE_SAMPLES as f64, MAX_SAMPLES as f64) as usize;
+        let samples = if aspect < 0.008_789_062_5 {
+            1024
+        } else if aspect < 0.035_156_25 {
+            512
+        } else if aspect < 0.140_625 {
+            256
+        } else if aspect < 0.562_5 {
+            128
+        } else {
+            96
+        };
         let sweep = self.sweep();
         let step = sweep / samples as f64;
         let distance2 = |t: f64| (self.at_param(t) - p).len2();
