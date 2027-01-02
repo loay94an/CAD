@@ -228,6 +228,7 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
     push(301, &state.description);
     push(290, "0");
     push(302, &state.current);
+    push(0, "0");
     for layer in &state.layers {
         valid_name(&layer.name, "layer name")?;
         if !layer.description.is_empty() {
@@ -270,6 +271,7 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
         push(6, &layer.linetype);
         push(2, &layer.plot_style);
         push(440, &transparency_to_las(layer.transparency).to_string());
+        push(0, "0");
     }
     if out.len() > MAX_LAS_FILE {
         return Err("the .las export is too large".into());
@@ -281,8 +283,8 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
 mod tests {
     use super::*;
 
-    const LEGACY_LAS: &str = "0\nLAYERSTATEDICTIONARY\n0\nLAYERSTATE\n1\nLAYERS OFF 1\n91\n1023\n301\n\n290\n0\n302\nA-DEMO\n8\nA-DEMO\n90\n8\n62\n230\n370\n35\n6\nDASHED2\n2\nColor_230\n8\nM-HVAC-EQPT\n90\n10\n62\n220\n370\n-3\n6\nContinuous\n2\nColor_220\n8\nS-GRID-TXT\n90\n8\n62\n7\n370\n0\n6\nContinuous\n2\nColor_7\n";
-    const TRANSPARENCY_LAS: &str = "0\nLAYERSTATEDICTIONARY\n0\nLAYERSTATE\n1\nNARA\n91\n2047\n301\n\n290\n0\n302\nWALLS\n8\nWALLS\n90\n8\n62\n3\n370\n-3\n6\nCONTINUOUS\n2\nNormal\n440\n0\n";
+    const LEGACY_LAS: &str = "0\nLAYERSTATEDICTIONARY\n0\nLAYERSTATE\n1\nLAYERS OFF 1\n91\n1023\n301\n\n290\n0\n302\nA-DEMO\n0\n0\n8\nA-DEMO\n90\n8\n62\n230\n370\n35\n6\nDASHED2\n2\nColor_230\n0\n0\n8\nM-HVAC-EQPT\n90\n10\n62\n220\n370\n-3\n6\nContinuous\n2\nColor_220\n0\n0\n8\nS-GRID-TXT\n90\n8\n62\n7\n370\n0\n6\nContinuous\n2\nColor_7\n0\n0\n";
+    const TRANSPARENCY_LAS: &str = "0\nLAYERSTATEDICTIONARY\n0\nLAYERSTATE\n1\nNARA\n91\n2047\n301\n\n290\n0\n302\nWALLS\n0\n0\n8\nWALLS\n90\n8\n62\n3\n370\n-3\n6\nCONTINUOUS\n2\nNormal\n440\n0\n0\n0\n";
 
     #[test]
     fn reads_legacy_files_without_transparency_group() {
