@@ -124,12 +124,13 @@ impl Spline {
         if !point.is_finite() || !self.is_valid() {
             return self.control.first().copied().unwrap_or_default();
         }
+        let (domain_lo, domain_hi) = self.domain();
         let spans: Vec<(f64, f64)> = self.knot_spans().collect();
         if spans.is_empty() {
-            return self.eval(self.domain().0);
+            return self.eval_valid(domain_lo, domain_lo, domain_hi);
         }
         let per_span = (MAX_SAMPLES / spans.len().max(1)).min((self.degree * 4).max(16)).max(1);
-        let distance2 = |t: f64| (self.eval(t) - point).len2();
+        let distance2 = |t: f64| (self.eval_valid(t, domain_lo, domain_hi) - point).len2();
         let mut best_t = self.domain().0;
         let mut best_d = distance2(best_t);
 
@@ -161,7 +162,7 @@ impl Spline {
                 }
             }
         }
-        self.eval(best_t)
+        self.eval_valid(best_t, domain_lo, domain_hi)
     }
 
     pub fn tessellate(&self, tol: f64) -> Vec<Vec2> {
@@ -332,6 +333,32 @@ impl Spline {
         let knots = self.knots.get(self.degree..=self.control.len()).unwrap_or(&[]);
         knots.windows(2).enumerate().filter_map(|(j, w)| w.first().zip(w.get(1)).map(|(a, b)| (j, *a, *b)).filter(|(_, a, b)| b > a))
     }
+}
+
+/// Refine a sampled local minimum on a bounded interval.
+fn golden_minimum(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> (f64, f64) {
+    const RATIO: f64 = 0.618_033_988_749_894_9;
+    let mut c = b - RATIO * (b - a);
+    let mut d = a + RATIO * (b - a);
+    let mut fc = f(c);
+    let mut fd = f(d);
+    for _ in 0..56 {
+        if fc <= fd {
+            b = d;
+            d = c;
+            fd = fc;
+            c = b - RATIO * (b - a);
+            fc = f(c);
+        } else {
+            a = c;
+            c = d;
+            fc = fd;
+            d = a + RATIO * (b - a);
+            fd = f(d);
+        }
+    }
+    let t = (a + b) / 2.0;
+    (t, f(t))
 }
 
 /// Most segments `tessellate` and `bounds` evaluate for one spline (#268: a high degree on many
