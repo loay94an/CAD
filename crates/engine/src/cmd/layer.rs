@@ -672,6 +672,7 @@ mod merge;
 
 #[cfg(test)]
 mod tests {
+    use cadcraft_color::Color;
     use serde_json::json;
 
     use crate::Session;
