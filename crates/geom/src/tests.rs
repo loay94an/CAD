@@ -281,7 +281,10 @@ fn ellipse_closest_point_adapts_to_high_eccentricity() {
             (ellipse.at_param(t) - query).len2()
         })
         .fold(f64::INFINITY, f64::min);
-    assert!(actual <= reference + 1e-6, "adaptive result {actual} is worse than dense reference {reference}: {closest:?}");
+    assert!(
+        actual <= reference + 1e-6,
+        "adaptive result {actual} is worse than dense reference {reference}: {closest:?}"
+    );
 }
 
 #[test]
