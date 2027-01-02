@@ -218,7 +218,7 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
     let mut layer_names = std::collections::HashSet::with_capacity(state.layers.len());
     for layer in &state.layers {
         valid_name(&layer.name, "layer name")?;
-        if !layer_names.insert(layer.name.to_lowercase()) {
+        if !layer_names.insert(layer.name.to_ascii_lowercase()) {
             return Err(format!("duplicate layer {} in .las export", layer.name));
         }
     }
