@@ -1,6 +1,6 @@
 # Geometry parity
 
-> **Last reviewed:** 2026-10-10 · **Last updated:** 2027-01-02 · **Change:** minor (analytic line/ellipse intersections, scale-aware circle intersections and regression coverage; ELLIPSE axis endpoints, other-axis point and Included angle as AutoCAD stores them; previously: re-audit against main 41d9b5e95: polyline offset bulges, fit-spline cap, test counts; previously: bounded constraint expression and parameter depth) · **Target:** Autodesk AutoCAD 2027
+> **Last reviewed:** 2026-10-10 · **Last updated:** 2027-01-02 · **Change:** minor (analytic line/ellipse intersections, scale-aware circle intersections, adaptive eccentric-ellipse closest points and regression coverage; ELLIPSE axis endpoints, other-axis point and Included angle as AutoCAD stores them; previously: re-audit against main 41d9b5e95: polyline offset bulges, fit-spline cap, test counts; previously: bounded constraint expression and parameter depth) · **Target:** Autodesk AutoCAD 2027
 
 CAD users trust numbers: a trimmed endpoint, an offset, an intersection or an area is either right
 to the last displayed digit or the tool is unusable for production drawings. This document
@@ -100,7 +100,7 @@ Where line and arc are supported the results are exact.
 | Quantity | AutoCAD | CADCraft |
 |---|---|---|
 | Closest point: line, arc, circle, polyline | exact | exact |
-| Closest point: ellipse, spline | exact to tolerance | **sampled** (`curve.rs:264`, `curves.rs:637`) |
+| Closest point: ellipse, spline | exact to tolerance | **bounded numerical refinement**: ellipse scans 96–1,024 parameter samples according to aspect ratio, then refines local minima with golden-section search; spline scans knot spans and refines sampled minima; neither path certifies a global error bound (`curve.rs`, `spline.rs`) |
 | Tangent points, common tangents | every curve | circles and arcs only (`curve.rs:170-183`) |
 | AREA: circle, ellipse | exact | exact area (ellipse perimeter by Ramanujan, not exact); an open elliptical arc has no area, like an arc |
 | AREA: polyline with arcs | exact (bulge segments) | **tessellated at 1e-4** (`curve.rs:491`) |

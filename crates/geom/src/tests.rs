@@ -270,6 +270,21 @@ fn elliptical_arc_closest_point_respects_its_endpoints() {
 }
 
 #[test]
+fn ellipse_closest_point_adapts_to_high_eccentricity() {
+    let ellipse = Ellipse::full(Vec2::ZERO, Vec2::new(1000.0, 0.0), 1e-3);
+    let query = Vec2::new(100.0, 0.0005);
+    let closest = ellipse.closest(query);
+    let actual = (closest - query).len2();
+    let reference = (0_u32..=200_000)
+        .map(|i| {
+            let t = TAU * f64::from(i) / 200_000.0;
+            (ellipse.at_param(t) - query).len2()
+        })
+        .fold(f64::INFINITY, f64::min);
+    assert!(actual <= reference + 1e-6, "adaptive result {actual} is worse than dense reference {reference}: {closest:?}");
+}
+
+#[test]
 fn ellipse_points() {
     let e = Ellipse::full(Vec2::ZERO, Vec2::new(4.0, 0.0), 0.5);
     assert!(e.at_param(PI / 2.0).near(Vec2::new(0.0, 2.0), 1e-9));
