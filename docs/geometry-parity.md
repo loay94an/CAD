@@ -1,6 +1,6 @@
 # Geometry parity
 
-> **Last reviewed:** 2026-10-10 · **Last updated:** 2026-10-26 · **Change:** minor (ELLIPSE axis endpoints, other-axis point and Included angle as AutoCAD stores them; previously: re-audit against main 41d9b5e95: polyline offset bulges, fit-spline cap, test counts; previously: bounded constraint expression and parameter depth) · **Target:** Autodesk AutoCAD 2027
+> **Last reviewed:** 2026-10-10 · **Last updated:** 2027-01-02 · **Change:** minor (analytic line/ellipse intersections, scale-aware circle intersections and regression coverage; ELLIPSE axis endpoints, other-axis point and Included angle as AutoCAD stores them; previously: re-audit against main 41d9b5e95: polyline offset bulges, fit-spline cap, test counts; previously: bounded constraint expression and parameter depth) · **Target:** Autodesk AutoCAD 2027
 
 CAD users trust numbers: a trimmed endpoint, an offset, an intersection or an area is either right
 to the last displayed digit or the tool is unusable for production drawings. This document
@@ -9,8 +9,7 @@ audits CADCraft's geometry kernel (`crates/geom`, the curve code in `crates/engi
 in [ui-parity.md](ui-parity.md); dimension and hatch behaviour in [gaps.md](gaps.md).
 
 **Headline (estimated): geometry ≈ 40% (weighted below: 41%), of which the constraint solver ≈ 50%.** Everything built
-from lines, arcs and circles is exact. Ellipses and splines are handled by tessellating them, so
-intersections, offsets, trims and snaps on them are approximations; polyline offsets recompute
+from lines, arcs and circles is exact. Line/ellipse intersections are now analytic (including rotated ellipses), and ellipse-line trim/snap use that solver. Arc/ellipse and other ellipse/spline pairs, offsets and closest points still have sampled or approximate paths; polyline offsets recompute
 arc bulges (#825) but don't clean up loops; tolerances are absolute, so very large or very small
 drawings behave differently from mid-sized ones. 3D geometry doesn't exist. Remaining:
 **≈ 90–140 Opus 5.5 hours** for 2D precision and the solver, plus the 3D kernel (M11, see
@@ -62,7 +61,7 @@ constraints 10%.
 | Pair | AutoCAD | CADCraft |
 |---|---|---|
 | line–line, line–circle/arc, circle–circle | exact | closed form, exact; tangency decided by a fixed `|disc| ≤ 1e-12·a`, so near-tangent cases depend on scale |
-| line/arc–ellipse | exact (quartic) | **tessellated**: 1e-4 world units in TRIM, 1e-3 in snaps; TRIM refines with 720 samples + 60-step bisection, near-exact against line/arc cutters (`modify2.rs:1946-1995`) |
+| line–ellipse | exact (quartic) | **analytic** for infinite line hits with finite-line filtering; used by ellipse TRIM and line/ellipse object snaps (`intersect.rs`, `modify2/trimext.rs`, `snap.rs`) |\n| arc–ellipse | exact to tolerance | **sampled** for arc cutters: ellipse TRIM uses 720 parameter samples + 60-step bisection; still approximate near shallow/tangent contacts (`modify2/trimext.rs`) |
 | line/arc–spline | exact to tolerance (subdivision + Newton) | tessellated as above |
 | ellipse–ellipse, ellipse–spline, spline–spline | exact to tolerance | **polygon approximations** only |
 | Self-intersections (curves, offset loops) | yes | **no routine** |
