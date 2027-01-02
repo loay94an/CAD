@@ -619,7 +619,7 @@ fn degree_one_spline_closest_is_an_exact_segment_projection() {
 
 #[test]
 fn pathological_many_span_spline_uses_bounded_control_polygon_fallback() {
-    let control: Vec<Vec2> = (0..2100).map(|i| Vec2::new(i as f64, 0.0)).collect();
+    let control: Vec<Vec2> = (0_u32..2100).map(|i| Vec2::new(f64::from(i), 0.0)).collect();
     let spline = Spline::from_control(control, 1);
     let closest = spline.closest(Vec2::new(1000.5, 1.0));
     assert!(closest.near(Vec2::new(1000.5, 0.0), 1e-10), "{closest:?}");
