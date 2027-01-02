@@ -928,6 +928,26 @@ mod tests {
     }
 
     #[test]
+    fn layer_states_manager_reads_and_writes_native_las_files() {
+        let thread = std::thread::current();
+        let suffix = thread.name().unwrap_or("layer-state-test").replace(':', "-");
+        let file = std::env::temp_dir().join(format!("cadcraft-layerstate-{}-{suffix}.las", std::process::id()));
+        let path = file.to_string_lossy().into_owned();
+
+        let mut source = Session::new();
+        source.execute("layer.new", &json!({ "name": "Walls", "color": 3 })).unwrap();
+        source.execute("layerstate.save", &json!({ "name": "Office" })).unwrap();
+        let exported = source.execute("layerstatesmanager", &json!({ "action": "export", "name": "Office", "path": path })).unwrap();
+        assert_eq!(exported["path"], path);
+
+        let mut target = Session::new();
+        let imported = target.execute("layerstatesmanager", &json!({ "action": "import", "path": path })).unwrap();
+        assert_eq!(imported["imported"], 1);
+        assert!(target.doc().unwrap().layer_states.iter().any(|state| state.name == "Office"));
+        std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
     fn layer_states_manager_exports_imports_and_merges_by_name() {
         let mut source = Session::new();
         source.execute("layer.new", &json!({ "name": "Walls", "color": 3 })).unwrap();
