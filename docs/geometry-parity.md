@@ -61,7 +61,8 @@ constraints 10%.
 | Pair | AutoCAD | CADCraft |
 |---|---|---|
 | line–line, line–circle/arc, circle–circle | exact | closed form, exact; tangency decided by a fixed `|disc| ≤ 1e-12·a`, so near-tangent cases depend on scale |
-| line–ellipse | exact (quartic) | **analytic** for infinite line hits with finite-line filtering; used by ellipse TRIM and line/ellipse object snaps (`intersect.rs`, `modify2/trimext.rs`, `snap.rs`) |\n| arc–ellipse | exact to tolerance | **sampled** for arc cutters: ellipse TRIM uses 720 parameter samples + 60-step bisection; still approximate near shallow/tangent contacts (`modify2/trimext.rs`) |
+| line–ellipse | exact (quartic) | **analytic** for infinite line hits with finite-line filtering; used by ellipse TRIM and line/ellipse object snaps (`intersect.rs`, `modify2/trimext.rs`, `snap.rs`) |
+| arc–ellipse | exact to tolerance | **sampled** for arc cutters: ellipse TRIM uses 720 parameter samples + 60-step bisection; still approximate near shallow/tangent contacts (`modify2/trimext.rs`) |
 | line/arc–spline | exact to tolerance (subdivision + Newton) | tessellated as above |
 | ellipse–ellipse, ellipse–spline, spline–spline | exact to tolerance | **polygon approximations** only |
 | Self-intersections (curves, offset loops) | yes | **no routine** |
