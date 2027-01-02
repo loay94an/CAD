@@ -80,9 +80,12 @@ mod tests {
         for f in CRAFT_FONTS {
             let face = crate::ttf::find(&format!("{} {}", f.family, f.style));
             assert!(face.is_some(), "{} {} not found", f.family, f.style);
-            // Choose a real sample for each ISO 15924 script. In particular, emoji and
-            // symbol fonts must not be tested for Latin letters they are not meant to contain.
-            let sample = f.scripts.iter().find_map(|script| match *script {
+            // Choose real samples for each ISO 15924 script. Symbols 1 and 2 have
+            // complementary coverage, so use a verified cmap anchor for each family.
+            let sample = match f.family {
+                "Noto Sans Symbols" => Some('\u{2303}'),
+                "Noto Sans Symbols 2" => Some('\u{2715}'),
+                _ => f.scripts.iter().find_map(|script| match *script {
                 "Jpan" => Some('\u{3042}'),
                 "Arab" => Some('\u{0628}'),
                 "Thai" => Some('\u{0E01}'),
@@ -102,12 +105,12 @@ mod tests {
                 "Mlym" => Some('\u{0D05}'),
                 "Armn" => Some('\u{0531}'),
                 "Ethi" => Some('\u{1200}'),
-                "Zsym" => Some('\u{2303}'),
                 "Zmth" => Some('\u{2211}'),
                 "Zsye" => Some('\u{1F600}'),
                 "Latn" => Some('A'),
                 _ => None,
-            });
+            }),
+            };
             if let Some(sample) = sample {
                 assert!(face.is_some_and(|x| x.has_glyph(sample)), "{} lacks {sample}", f.family);
             }
