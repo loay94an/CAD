@@ -114,6 +114,56 @@ impl Spline {
         if wsum.abs() > 1e-300 { p / wsum } else { p }
     }
 
+    /// Closest point on the actual spline, refined within each sampled local-minimum bracket.
+    ///
+    /// Samples are distributed over non-empty knot spans (not uniformly over the whole domain),
+    /// so a narrow span cannot be skipped. The final point is evaluated on the rational curve,
+    /// rather than projected onto a tessellated chord.
+    #[expect(clippy::cast_precision_loss, reason = "Each span's sample count is capped at MAX_SAMPLES (4000).")]
+    pub fn closest(&self, point: Vec2) -> Vec2 {
+        if !point.is_finite() || !self.is_valid() {
+            return self.control.first().copied().unwrap_or_default();
+        }
+        let spans: Vec<(f64, f64)> = self.knot_spans().collect();
+        if spans.is_empty() {
+            return self.eval(self.domain().0);
+        }
+        let per_span = (MAX_SAMPLES / spans.len().max(1)).min((self.degree * 4).max(16)).max(1);
+        let distance2 = |t: f64| (self.eval(t) - point).len2();
+        let mut best_t = self.domain().0;
+        let mut best_d = distance2(best_t);
+
+        for (lo, hi) in spans {
+            let step = (hi - lo) / per_span as f64;
+            let mut values = Vec::with_capacity(per_span + 1);
+            for i in 0..=per_span {
+                let t = lo + step * i as f64;
+                let d = distance2(t);
+                values.push(d);
+                if d < best_d {
+                    best_t = t;
+                    best_d = d;
+                }
+            }
+            for i in 1..per_span {
+                let Some(current) = values.get(i) else { continue };
+                let Some(previous) = values.get(i - 1) else { continue };
+                let Some(next) = values.get(i + 1) else { continue };
+                if *current > *previous || *current > *next {
+                    continue;
+                }
+                let a = lo + step * (i - 1) as f64;
+                let b = lo + step * (i + 1) as f64;
+                let (t, d) = golden_minimum(&distance2, a, b);
+                if d < best_d {
+                    best_t = t;
+                    best_d = d;
+                }
+            }
+        }
+        self.eval(best_t)
+    }
+
     pub fn tessellate(&self, tol: f64) -> Vec<Vec2> {
         if !self.is_valid() {
             return self.control.clone();
