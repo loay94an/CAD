@@ -31,6 +31,7 @@ pub const FILES: &[&str] = &[
     "imageattach",
     "import",
     "insert",
+    "layerstatesmanager",
     "layout",
     "layout.saveas",
     "linetype",
