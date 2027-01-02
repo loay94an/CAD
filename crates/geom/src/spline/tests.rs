@@ -616,4 +616,3 @@ fn degree_one_spline_closest_is_an_exact_segment_projection() {
     let closest = spline.closest(Vec2::new(4.25, 3.0));
     assert!(closest.near(Vec2::new(4.25, 0.0), 1e-10), "{closest:?}");
 }
-
