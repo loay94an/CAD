@@ -45,7 +45,7 @@ CADCraft can now import and export the text-based AutoCAD Layer States Manager f
 - The reader supports the documented-in-community legacy group-code layout, including the group-0 record terminators, files that omit group 440, ACI and true-colour values, lineweight, linetype, plot style and recognized transparency values. The legacy group-90 flag interpretation is provisional; flags outside the currently mapped range are rejected.
 - The parser is bounded to 4 MiB and 4,096 layers. It rejects point-cloud LAS files, unknown layer groups, unsupported paper-space states and colour-book records rather than silently discarding information.
 
-The .las format is not a formally published interchange specification. Community reverse-engineering reports that AutoCAD 2018 changed the layout and that per-layer records can vary, including xref overrides. This implementation deliberately limits itself to a legacy record shape and refuses unknown records/flags rather than silently discarding them. It has not yet been checked against actual AutoCAD-exported fixtures from multiple releases, so broad version compatibility is not claimed.
+The .las format is not a formally published interchange specification. Regression tests include a three-layer community-posted AutoCAD 2016 sample. Community reverse-engineering reports that AutoCAD 2018 changed the layout and that per-layer records can vary, including xref overrides. This implementation deliberately limits itself to a legacy record shape and refuses unknown records/flags rather than silently discarding them. It has not yet been checked against actual AutoCAD 2018+ exports or xref-override fixtures, so broad version compatibility is not claimed.
 
 ## Compatibility note
 
