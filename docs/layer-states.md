@@ -42,10 +42,10 @@ CADCraft can now import and export the text-based AutoCAD Layer States Manager f
 - One saved state is stored per .las file. Use `layerstatesmanager` with `format: "las"`; for export, pass `name` to choose one state.
 - Desktop commands infer the format from a `.las` filename. Browser commands accept/present the text and can set `format: "las"` explicitly.
 - The Layer Properties Manager provides **Import LAS** and **Export LAS** for the selected state.
-- The reader supports the common group-code layout, legacy files that omit group 440, ACI and true-colour values, layer flags, lineweight, linetype, plot style and recognized transparency values.
+- The reader supports the documented-in-community legacy group-code layout, including the group-0 record terminators, files that omit group 440, ACI and true-colour values, lineweight, linetype, plot style and recognized transparency values. The legacy group-90 flag interpretation is provisional; flags outside the currently mapped range are rejected.
 - The parser is bounded to 4 MiB and 4,096 layers. It rejects point-cloud LAS files, unknown layer groups, unsupported paper-space states and colour-book records rather than silently discarding information.
 
-The .las format is not a formally published interchange specification and varies between producers/releases. This implementation deliberately refuses records it cannot preserve. It should be validated against additional real AutoCAD-exported fixtures before claiming broad version compatibility.
+The .las format is not a formally published interchange specification. Community reverse-engineering reports that AutoCAD 2018 changed the layout and that per-layer records can vary, including xref overrides. This implementation deliberately limits itself to a legacy record shape and refuses unknown records/flags rather than silently discarding them. It has not yet been checked against actual AutoCAD-exported fixtures from multiple releases, so broad version compatibility is not claimed.
 
 ## Compatibility note
 
