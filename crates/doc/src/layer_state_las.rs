@@ -101,7 +101,16 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
 
     let mut layers = Vec::new();
     let mut index = 7;
+    if pairs.get(index).is_some_and(|pair| pair == &(0, "0".into())) {
+        index += 1;
+    } else {
+        return Err("missing .las header terminator (group 0)".into());
+    }
     while index < pairs.len() {
+        if pairs[index] == (0, "0".into()) {
+            index += 1;
+            continue;
+        }
         if pairs[index].0 != 8 {
             return Err(format!("expected .las layer name (group 8), found group {}", pairs[index].0));
         }
@@ -122,7 +131,7 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         let mut linetype = None;
         let mut plot_style = None;
         let mut transparency = None;
-        while index < pairs.len() && pairs[index].0 != 8 {
+        while index < pairs.len() && pairs[index].0 != 8 && pairs[index] != (0, "0".into()) {
             let (code, value) = &pairs[index];
             match *code {
                 90 => flags = Some(parse_i32(value, 90)?),
@@ -185,6 +194,9 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         layer.plot_style = plot_style.unwrap_or_else(|| "Normal".into());
         layer.transparency = transparency.unwrap_or(0);
         layers.push(layer);
+        if pairs.get(index).is_some_and(|pair| pair == &(0, "0".into())) {
+            index += 1;
+        }
     }
     if layers.is_empty() {
         return Err("the .las file contains no layer records".into());
