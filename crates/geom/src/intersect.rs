@@ -27,7 +27,7 @@ pub fn line_circle(l: &Line, c: &Circle) -> Vec<(Vec2, f64)> {
     let d = l.b - l.a;
     let f = l.a - c.center;
     let a = d.dot(d);
-    if !(a >= EPS * EPS && a.is_finite() && c.radius.is_finite() && f.is_finite()) {
+    if !(a >= EPS * EPS && a.is_finite() && c.center.is_finite() && c.radius.is_finite() && c.radius >= 0.0 && f.is_finite()) {
         return Vec::new();
     }
     // The quadratic discriminant subtracts two O(length^4) numbers. For a
