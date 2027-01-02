@@ -8,7 +8,7 @@ pub const MAX_LAS_FILE: usize = 4 << 20;
 const MAX_LAS_LAYERS: usize = 4096;
 
 fn valid_name(value: &str, what: &str) -> std::result::Result<(), String> {
-    if value.is_empty() || value.chars().count() > 255 || value.chars().any(char::is_control) {
+    if value.trim().is_empty() || value.chars().count() > 255 || value.chars().any(char::is_control) {
         return Err(format!("invalid {what} in .las file"));
     }
     Ok(())
@@ -342,6 +342,7 @@ mod tests {
     fn layer_state_names_use_character_count_not_utf8_byte_count() {
         assert!(valid_name(&"و".repeat(200), "layer-state name").is_ok());
         assert!(valid_name(&"و".repeat(256), "layer-state name").is_err());
+        assert!(valid_name("   ", "layer-state name").is_err());
     }
 
     #[test]
