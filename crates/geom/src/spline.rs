@@ -121,11 +121,7 @@ impl Spline {
     /// rather than projected onto a tessellated chord.
     #[expect(clippy::cast_precision_loss, reason = "Each span's sample count is capped at MAX_SAMPLES (4000).")]
     pub fn closest(&self, point: Vec2) -> Vec2 {
-        if !point.is_finite()
-            || !self.is_valid()
-            || self.control.iter().any(|p| !p.is_finite())
-            || self.weights.iter().any(|w| !w.is_finite())
-        {
+        if !point.is_finite() || !self.is_valid() || self.control.iter().any(|p| !p.is_finite()) || self.weights.iter().any(|w| !w.is_finite()) {
             return self.control.first().copied().unwrap_or_default();
         }
         let (domain_lo, domain_hi) = self.domain();
@@ -136,7 +132,7 @@ impl Spline {
         if spans.is_empty() {
             return self.eval_valid(domain_lo, domain_lo, domain_hi);
         }
-        if self.degree == 1 {
+        if self.degree == 1 && self.weights.iter().all(|w| *w > 0.0) {
             let mut closest = self.eval_valid(domain_lo, domain_lo, domain_hi);
             let mut best_d = (closest - point).len2();
             for (lo, hi) in spans {
@@ -175,12 +171,7 @@ impl Spline {
                 let Some(current) = values.get(i) else { continue };
                 let Some(previous) = values.get(i - 1) else { continue };
                 let Some(next) = values.get(i + 1) else { continue };
-                if !current.is_finite()
-                    || !previous.is_finite()
-                    || !next.is_finite()
-                    || *current > *previous
-                    || *current > *next
-                {
+                if !current.is_finite() || !previous.is_finite() || !next.is_finite() || *current > *previous || *current > *next {
                     continue;
                 }
                 let a = lo + step * (i - 1) as f64;
@@ -192,11 +183,7 @@ impl Spline {
                 }
             }
         }
-        if best_d.is_finite() {
-            self.eval_valid(best_t, domain_lo, domain_hi)
-        } else {
-            self.control.first().copied().unwrap_or_default()
-        }
+        if best_d.is_finite() { self.eval_valid(best_t, domain_lo, domain_hi) } else { self.control.first().copied().unwrap_or_default() }
     }
 
     pub fn tessellate(&self, tol: f64) -> Vec<Vec2> {
