@@ -9,7 +9,7 @@ use super::prompts::{KW, NAME, call, message, retry};
 use super::{state_index, valid_name};
 use crate::{Input, Prompt, Result, Session};
 
-/// The options after stAte. Import and EXport (layer state files) are not available yet.
+/// The options after stAte. Import and EXport use the layer-state interchange manager.
 const OPTIONS: &[&str] = &["?", "Save", "Restore", "Edit", "Name", "Delete", "Import", "EXport"];
 
 /// "Enter states to change": each keyword, the name AutoCAD 2024 lists it by and its mask bit, in
@@ -60,6 +60,8 @@ pub(super) enum Stage {
     /// "Enter states to change" for the state `name`: one Save makes on Enter, or one Edit
     /// changes (`edit`).
     Toggles { name: String, mask: u32, edit: bool },
+    /// Import or export a layer-state file by path (desktop); the manager command also accepts text on web.
+    FilePath { import: bool },
 }
 
 impl Stage {
@@ -69,6 +71,8 @@ impl Stage {
             Stage::SaveName | Stage::RenameTo(_) => Prompt::new("Enter new layer state name", NAME),
             Stage::Pick(p) => Prompt::new(format!("Enter name of layer state to {}", p.verb()), NAME).kw(&["?"]),
             Stage::Toggles { .. } => Prompt::new("Enter states to change", KW).kw(&TOGGLES.map(|t| t.0)),
+            Stage::FilePath { import: true } => Prompt::new("Enter layer state file to import", NAME),
+            Stage::FilePath { import: false } => Prompt::new("Enter layer state file to export", NAME),
         }
     }
 
@@ -100,6 +104,15 @@ impl Stage {
             Stage::RenameTo(from) => {
                 if let Some(to) = text {
                     rename(s, &from, &to);
+                }
+                Stage::Option
+            }
+            Stage::FilePath { import } => {
+                if let Some(path) = text {
+                    let action = if import { "load" } else { "save" };
+                    if run(s, "layerstatesmanager", &json!({ "action": action, "path": path })) {
+                        s.echo(if import { "Layer states imported." } else { "Layer states exported." });
+                    }
                 }
                 Stage::Option
             }
@@ -137,6 +150,8 @@ fn option(s: &mut Session, k: &str) -> Stage {
         "Edit" => Stage::Pick(Pick::Edit),
         "Name" => Stage::Pick(Pick::Name),
         "Delete" => Stage::Pick(Pick::Delete),
+        "Import" => Stage::FilePath { import: true },
+        "EXport" => Stage::FilePath { import: false },
         other => {
             s.echo(format!("-LAYER stAte {other} is not available yet."));
             Stage::Option

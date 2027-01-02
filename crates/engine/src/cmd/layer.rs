@@ -61,6 +61,9 @@ pub fn specs() -> Vec<CommandSpec> {
             .params("{name, mask? (properties restoring sets: 1 on, 2 frozen, 4 locked, 8 plot, 16 new viewport freeze, 32 color, 64 linetype, 128 lineweight, 256 plot style, 1024 transparency; default all)}"),
         CommandSpec::new("layerstate.restore", "Restore Layer State", run_state_restore).params("{name}"),
         CommandSpec::new("layerstate.list", "List Layer States", run_state_list).params("{} → states").noundo(),
+        CommandSpec::new("layerstatesmanager", "Layer States Manager", run_layerstatesmanager)
+            .menu(&["Format", "Layer States Manager..."])
+            .params("{action?: list|load/import|save/export, name? (save one state), mode?: merge|replace (load), path? (desktop), text? (load; save without path returns text)}"),
         CommandSpec::new("layerstate.delete", "Delete Layer State", run_state_delete).params("{name}"),
         CommandSpec::new("layerstate.rename", "Rename Layer State", run_state_rename).params("{from, to}"),
         CommandSpec::new("laymrg", "Layer Merge", merge::run_laymrg)
@@ -400,6 +403,90 @@ fn all_layers(s: &mut Session, f: fn(&mut Layer)) -> Result<Value> {
     prev_push(d);
     d.layers.iter_mut().for_each(f);
     ok()
+}
+
+/// List, import and export saved layer states in CADCraft's bounded JSON interchange format.
+fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
+    let cmd = "layerstatesmanager";
+    let action = str_param(p, "action").unwrap_or("list").to_ascii_lowercase();
+    match action.as_str() {
+        "list" => {
+            let states = s
+                .doc()?
+                .layer_states
+                .iter()
+                .map(|state| json!({ "name": state.name, "layers": state.layers.len(), "mask": state.mask, "current": state.current }))
+                .collect::<Vec<_>>();
+            Ok(json!({ "states": states }))
+        }
+        "load" | "import" => {
+            let text = match (str_param(p, "text"), str_param(p, "path")) {
+                (Some(text), _) => text.to_string(),
+                (None, Some(_path)) => {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        crate::file_access::check_read(_path).map_err(|e| bad(cmd, e))?;
+                        let bytes = crate::capped_read::read_capped(std::path::Path::new(_path), cadcraft_doc::MAX_LAYER_STATE_FILE)
+                            .map_err(|e| bad(cmd, format!("{_path}: {e}")))?;
+                        String::from_utf8(bytes).map_err(|e| bad(cmd, format!("{_path}: {e}")))?
+                    }
+                    #[cfg(target_arch = "wasm32")]
+                    return Err(bad(cmd, "files can't be read here: pass `text`"));
+                }
+                (None, None) => return Err(bad(cmd, "`path` or `text` is required")),
+            };
+            let imported = cadcraft_doc::layer_states_from_file_text(&text).map_err(|e| bad(cmd, e))?;
+            let mode = str_param(p, "mode").unwrap_or("merge").to_ascii_lowercase();
+            if !matches!(mode.as_str(), "merge" | "replace") {
+                return Err(bad(cmd, "`mode` must be merge or replace"));
+            }
+            let names = imported.iter().map(|state| state.name.clone()).collect::<Vec<_>>();
+            let d = s.doc_mut()?;
+            if mode == "replace" {
+                d.layer_states = imported;
+            } else {
+                for state in imported {
+                    match d.layer_states.iter_mut().find(|old| old.name.eq_ignore_ascii_case(&state.name)) {
+                        Some(old) => *old = state,
+                        None => d.layer_states.push(state),
+                    }
+                }
+            }
+            Ok(json!({ "imported": names.len(), "names": names, "mode": mode }))
+        }
+        "save" | "export" => {
+            let states = {
+                let d = s.doc()?;
+                match str_param(p, "name") {
+                    Some(name) => {
+                        let state = d
+                            .layer_states
+                            .iter()
+                            .find(|state| state.name.eq_ignore_ascii_case(name))
+                            .ok_or_else(|| bad(cmd, format!("no layer state `{name}`")))?;
+                        vec![state.clone()]
+                    }
+                    None => d.layer_states.clone(),
+                }
+            };
+            let text = cadcraft_doc::layer_states_to_file_text(&states).map_err(|e| bad(cmd, e))?;
+            match str_param(p, "path") {
+                None => Ok(json!({ "count": states.len(), "text": text })),
+                Some(_path) => {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        crate::file_access::check_write(_path).map_err(|e| bad(cmd, e))?;
+                        crate::atomic_write::write_atomic(std::path::Path::new(_path), text.as_bytes())
+                            .map_err(|e| bad(cmd, format!("{_path}: {e}")))?;
+                        Ok(json!({ "count": states.len(), "path": _path, "bytes": text.len() }))
+                    }
+                    #[cfg(target_arch = "wasm32")]
+                    Err(bad(cmd, "files can't be written here: leave out `path` to get `text`"))
+                }
+            }
+        }
+        other => Err(bad(cmd, format!("unknown action `{other}` (list, load, save)"))),
+    }
 }
 
 fn run_state_save(s: &mut Session, p: &Value) -> Result<Value> {
@@ -796,5 +883,30 @@ mod tests {
         };
         assert_eq!(on_layer("A"), 0);
         assert_eq!(on_layer("B"), 2);
+    }
+    #[test]
+    fn layer_states_manager_exports_imports_and_merges_by_name() {
+        let mut source = Session::new();
+        source.execute("layer.new", &json!({ "name": "Walls", "color": 3 })).unwrap();
+        source.execute("layerstate.save", &json!({ "name": "Office" })).unwrap();
+        let exported = source.execute("layerstatesmanager", &json!({ "action": "export" })).unwrap();
+        let text = exported["text"].as_str().unwrap().to_string();
+        assert_eq!(exported["count"], 1);
+
+        let mut target = Session::new();
+        target.execute("layerstate.save", &json!({ "name": "Existing" })).unwrap();
+        let imported = target.execute("layerstatesmanager", &json!({ "action": "import", "text": text, "mode": "merge" })).unwrap();
+        assert_eq!(imported["imported"], 1);
+        assert!(target.doc().unwrap().layer_states.iter().any(|state| state.name == "Existing"));
+        assert!(target.doc().unwrap().layer_states.iter().any(|state| state.name == "Office"));
+
+        let before = target.doc().unwrap().layer_states.clone();
+        assert!(target.execute("layerstatesmanager", &json!({ "action": "load", "text": "{not json" }),).is_err());
+        assert_eq!(target.doc().unwrap().layer_states, before);
+
+        let replaced = target.execute("layerstatesmanager", &json!({ "action": "load", "text": exported["text"], "mode": "replace" })).unwrap();
+        assert_eq!(replaced["mode"], "replace");
+        assert_eq!(target.doc().unwrap().layer_states.len(), 1);
+        assert_eq!(target.doc().unwrap().layer_states[0].name, "Office");
     }
 }
