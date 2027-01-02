@@ -586,3 +586,37 @@ fn the_cyclic_matrix_of_a_closed_fit_keeps_the_full_sweep() {
         assert_same_solution(&a, &b, &format!("cyclic n={n}"));
     }
 }
+
+#[test]
+fn spline_closest_refines_to_the_true_curve_on_each_knot_span() {
+    let spline = Spline::from_control(
+        vec![
+            Vec2::new(-4.0, 0.0),
+            Vec2::new(-2.0, 8.0),
+            Vec2::new(2.0, -7.0),
+            Vec2::new(4.0, 1.0),
+            Vec2::new(7.0, 6.0),
+            Vec2::new(10.0, -2.0),
+        ],
+        3,
+    );
+    let (lo, hi) = spline.domain();
+    for fraction in [0.08, 0.21, 0.39, 0.57, 0.76, 0.93] {
+        let source = spline.eval(lo + (hi - lo) * fraction);
+        let closest = spline.closest(source);
+        assert!(closest.dist(source) < 1e-7, "fraction={fraction}, closest={closest:?}, source={source:?}");
+    }
+}
+
+#[test]
+fn spline_closest_respects_endpoints_and_rejects_non_finite_queries() {
+    let spline = Spline::from_control(
+        vec![Vec2::new(0.0, 0.0), Vec2::new(2.0, 3.0), Vec2::new(5.0, 0.0)],
+        2,
+    );
+    let (lo, hi) = spline.domain();
+    assert!(spline.closest(Vec2::new(-10.0, 0.0)).near(spline.eval(lo), 1e-8));
+    assert!(spline.closest(Vec2::new(10.0, 0.0)).near(spline.eval(hi), 1e-8));
+    assert_eq!(spline.closest(Vec2::new(f64::NAN, 0.0)), spline.control[0]);
+}
+
