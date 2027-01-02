@@ -1216,14 +1216,7 @@ mod tests {
     fn nearest_snap_on_spline_uses_the_refined_curve_point() {
         let mut d = Drawing::new_imperial();
         let spline = cadcraft_geom::Spline::from_control(
-            vec![
-                Vec2::new(-4.0, 0.0),
-                Vec2::new(-2.0, 8.0),
-                Vec2::new(2.0, -7.0),
-                Vec2::new(4.0, 1.0),
-                Vec2::new(7.0, 6.0),
-                Vec2::new(10.0, -2.0),
-            ],
+            vec![Vec2::new(-4.0, 0.0), Vec2::new(-2.0, 8.0), Vec2::new(2.0, -7.0), Vec2::new(4.0, 1.0), Vec2::new(7.0, 6.0), Vec2::new(10.0, -2.0)],
             3,
         );
         let cursor = spline.eval(0.371) + Vec2::new(0.03, 0.02);
