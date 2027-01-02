@@ -64,7 +64,10 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         return Err("the .las file is too large".into());
     }
     let pairs = parse_pairs(text)?;
-    if pairs.len() < 7 || pairs[0] != (0, "LAYERSTATEDICTIONARY".into()) || pairs[1] != (0, "LAYERSTATE".into()) {
+    if pairs.len() < 7
+        || pairs[0] != (0, "LAYERSTATEDICTIONARY".into())
+        || pairs[1] != (0, "LAYERSTATE".into())
+    {
         return Err("not an AutoCAD layer-state .las file".into());
     }
     let (code, name) = &pairs[2];
