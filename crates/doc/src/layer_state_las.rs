@@ -289,7 +289,89 @@ mod tests {
     use super::*;
 
     const LEGACY_LAS: &str = "0\nLAYERSTATEDICTIONARY\n0\nLAYERSTATE\n1\nLAYERS OFF 1\n91\n1023\n301\n\n290\n0\n302\nA-DEMO\n0\n0\n8\nA-DEMO\n90\n8\n62\n230\n370\n35\n6\nDASHED2\n2\nColor_230\n0\n0\n8\nM-HVAC-EQPT\n90\n10\n62\n220\n370\n-3\n6\nContinuous\n2\nColor_220\n0\n0\n8\nS-GRID-TXT\n90\n8\n62\n7\n370\n0\n6\nContinuous\n2\nColor_7\n0\n0\n";
+    // Three-layer, pre-2018 AutoCAD-exported sample reproduced in the Autodesk community forum thread:
+    // https://forums.autodesk.com/t5/autocad-forum/deciphering-the-layer-state-file-las-and-its-mapping/td-p/7280155
+    const AUTOCAD_2016_LAS: &str = r#"0
+LAYERSTATEDICTIONARY
+0
+LAYERSTATE
+1
+ExampleLAS
+91
+2047
+301
+
+290
+0
+302
+0
+0
+0
+8
+C-ANNO
+90
+8
+62
+2
+370
+-3
+6
+Continuous
+2
+Color_2
+440
+0
+0
+0
+8
+Defpoints
+90
+2
+62
+9
+370
+-3
+6
+Continuous
+2
+Color_9
+440
+0
+0
+0
+8
+0
+90
+8
+62
+7
+370
+-3
+6
+Continuous
+2
+Color_7
+440
+0
+0
+0
+"#;
     const TRANSPARENCY_LAS: &str = "0\nLAYERSTATEDICTIONARY\n0\nLAYERSTATE\n1\nNARA\n91\n2047\n301\n\n290\n0\n302\nWALLS\n0\n0\n8\nWALLS\n90\n8\n62\n3\n370\n-3\n6\nCONTINUOUS\n2\nNormal\n440\n0\n0\n0\n";
+
+    #[test]
+    fn reads_a_real_world_autocad_2016_community_sample() {
+        let state = layer_state_from_las_text(AUTOCAD_2016_LAS).unwrap_or_default();
+        assert_eq!(state.name, "ExampleLAS");
+        assert_eq!(state.mask, 2047);
+        assert_eq!(state.current, "0");
+        assert_eq!(state.layers.len(), 3);
+        assert_eq!(state.layers[0].name, "C-ANNO");
+        assert_eq!(state.layers[0].color, Color::Index(2));
+        assert!(state.layers[0].plot);
+        assert_eq!(state.layers[1].name, "Defpoints");
+        assert!(state.layers[1].frozen);
+        assert_eq!(state.layers[2].name, "0");
+    }
 
     #[test]
     fn reads_legacy_files_without_transparency_group() {
