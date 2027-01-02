@@ -620,3 +620,11 @@ fn spline_closest_respects_endpoints_and_rejects_non_finite_queries() {
     assert_eq!(spline.closest(Vec2::new(f64::NAN, 0.0)), spline.control[0]);
 }
 
+
+#[test]
+fn degree_one_spline_closest_is_an_exact_segment_projection() {
+    let spline = Spline::from_control(vec![Vec2::ZERO, Vec2::new(10.0, 0.0)], 1);
+    let closest = spline.closest(Vec2::new(4.25, 3.0));
+    assert!(closest.near(Vec2::new(4.25, 0.0), 1e-10), "{closest:?}");
+}
+
