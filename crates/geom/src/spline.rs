@@ -136,6 +136,24 @@ impl Spline {
         if spans.is_empty() {
             return self.eval_valid(domain_lo, domain_lo, domain_hi);
         }
+        if self.degree == 1 {
+            let mut closest = self.eval_valid(domain_lo, domain_lo, domain_hi);
+            let mut best_d = (closest - point).len2();
+            for (lo, hi) in spans {
+                let a = self.eval_valid(lo, domain_lo, domain_hi);
+                let b = self.eval_valid(hi, domain_lo, domain_hi);
+                let delta = b - a;
+                let length2 = delta.len2();
+                let t = if length2 > 1e-24 { ((point - a).dot(delta) / length2).clamp(0.0, 1.0) } else { 0.0 };
+                let candidate = a + delta * t;
+                let d = (candidate - point).len2();
+                if d.is_finite() && d < best_d {
+                    closest = candidate;
+                    best_d = d;
+                }
+            }
+            return closest;
+        }
         let per_span = (MAX_SAMPLES / spans.len().max(1)).min((self.degree * 4).max(16)).max(1);
         let distance2 = |t: f64| (self.eval_valid(t, domain_lo, domain_hi) - point).len2();
         let mut best_t = domain_lo;
