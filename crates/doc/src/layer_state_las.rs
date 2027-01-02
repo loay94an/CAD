@@ -86,7 +86,7 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
     if *code != 290 || !matches!(space.trim(), "0" | "1") {
         return Err("unsupported .las space value (group 290)".into());
     }
-    if space != "0" {
+    if space.trim() != "0" {
         return Err("paper-space layer states are not supported yet".into());
     }
     let (code, current) = &pairs[6];
