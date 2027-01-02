@@ -1,8 +1,8 @@
 //! Bounded reader and writer for AutoCAD text .las layer-state exchange files.
 //! DXF-style alternating group-code/value lines; distinct from binary LAS point-cloud files.
 
-use cadcraft_color::{Color, Rgb};
 use crate::{Layer, LayerState, Lineweight};
+use cadcraft_color::{Color, Rgb};
 
 pub const MAX_LAS_FILE: usize = 4 << 20;
 const MAX_LAS_LAYERS: usize = 4096;
@@ -64,10 +64,7 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         return Err("the .las file is too large".into());
     }
     let pairs = parse_pairs(text)?;
-    if pairs.len() < 7
-        || pairs[0] != (0, "LAYERSTATEDICTIONARY".into())
-        || pairs[1] != (0, "LAYERSTATE".into())
-    {
+    if pairs.len() < 7 || pairs[0] != (0, "LAYERSTATEDICTIONARY".into()) || pairs[1] != (0, "LAYERSTATE".into()) {
         return Err("not an AutoCAD layer-state .las file".into());
     }
     let (code, name) = &pairs[2];
