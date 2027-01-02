@@ -1,8 +1,8 @@
 //! Bounded reader and writer for AutoCAD text .las layer-state exchange files.
 //! DXF-style alternating group-code/value lines; distinct from binary LAS point-cloud files.
 
-use cadcraft_color::{Color, Rgb};
 use crate::{Layer, LayerState, Lineweight};
+use cadcraft_color::{Color, Rgb};
 
 pub const MAX_LAS_FILE: usize = 4 << 20;
 const MAX_LAS_LAYERS: usize = 4096;
@@ -36,7 +36,9 @@ fn parse_i32(value: &str, code: i32) -> std::result::Result<i32, String> {
 }
 
 fn transparency_from_las(value: i32) -> std::result::Result<u8, String> {
-    if value == 0 { return Ok(0); }
+    if value == 0 {
+        return Ok(0);
+    }
     let packed = u32::try_from(value).map_err(|_| format!("unsupported .las transparency value {value}"))?;
     if packed & 0x0200_0000 == 0 {
         return Err(format!("unsupported .las transparency value {value}"));
@@ -47,7 +49,9 @@ fn transparency_from_las(value: i32) -> std::result::Result<u8, String> {
 }
 
 fn transparency_to_las(value: u8) -> u32 {
-    if value == 0 { 0 } else {
+    if value == 0 {
+        0
+    } else {
         let alpha = 255u32.saturating_sub((u32::from(value) * 255 + 50) / 100);
         0x0200_0000 | alpha
     }
@@ -56,31 +60,51 @@ fn transparency_to_las(value: u8) -> u32 {
 /// Parse one AutoCAD .las file. Optional true-colour and transparency groups are accepted;
 /// legacy files that omit group 440 are supported. Unknown groups are rejected, not discarded.
 pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, String> {
-    if text.len() > MAX_LAS_FILE { return Err("the .las file is too large".into()); }
+    if text.len() > MAX_LAS_FILE {
+        return Err("the .las file is too large".into());
+    }
     let pairs = parse_pairs(text)?;
     if pairs.len() < 7 || pairs[0] != (0, "LAYERSTATEDICTIONARY".into()) || pairs[1] != (0, "LAYERSTATE".into()) {
         return Err("not an AutoCAD layer-state .las file".into());
     }
     let (code, name) = &pairs[2];
-    if *code != 1 { return Err("missing .las layer-state name (group 1)".into()); }
+    if *code != 1 {
+        return Err("missing .las layer-state name (group 1)".into());
+    }
     valid_name(name, "layer-state name")?;
     let (code, value) = &pairs[3];
-    if *code != 91 { return Err("missing .las restore mask (group 91)".into()); }
+    if *code != 91 {
+        return Err("missing .las restore mask (group 91)".into());
+    }
     let mask = u32::try_from(parse_i32(value, 91)?).map_err(|_| "invalid .las restore mask".to_string())?;
     let (code, description) = &pairs[4];
-    if *code != 301 { return Err("missing .las description (group 301)".into()); }
+    if *code != 301 {
+        return Err("missing .las description (group 301)".into());
+    }
     let (code, space) = &pairs[5];
-    if *code != 290 || !matches!(space.as_str(), "0" | "1") { return Err("unsupported .las space value (group 290)".into()); }
-    if space != "0" { return Err("paper-space layer states are not supported yet".into()); }
+    if *code != 290 || !matches!(space.as_str(), "0" | "1") {
+        return Err("unsupported .las space value (group 290)".into());
+    }
+    if space != "0" {
+        return Err("paper-space layer states are not supported yet".into());
+    }
     let (code, current) = &pairs[6];
-    if *code != 302 { return Err("missing .las current layer (group 302)".into()); }
-    if !current.is_empty() { valid_name(current, "current layer name")?; }
+    if *code != 302 {
+        return Err("missing .las current layer (group 302)".into());
+    }
+    if !current.is_empty() {
+        valid_name(current, "current layer name")?;
+    }
 
     let mut layers = Vec::new();
     let mut index = 7;
     while index < pairs.len() {
-        if pairs[index].0 != 8 { return Err(format!("expected .las layer name (group 8), found group {}", pairs[index].0)); }
-        if layers.len() >= MAX_LAS_LAYERS { return Err(format!("the .las file exceeds the {MAX_LAS_LAYERS}-layer limit")); }
+        if pairs[index].0 != 8 {
+            return Err(format!("expected .las layer name (group 8), found group {}", pairs[index].0));
+        }
+        if layers.len() >= MAX_LAS_LAYERS {
+            return Err(format!("the .las file exceeds the {MAX_LAS_LAYERS}-layer limit"));
+        }
         let layer_name = pairs[index].1.clone();
         valid_name(&layer_name, "layer name")?;
         if layers.iter().any(|layer: &Layer| layer.name.eq_ignore_ascii_case(&layer_name)) {
@@ -102,7 +126,9 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
                 62 => aci = Some(parse_i32(value, 62)?),
                 92 | 420 => {
                     let rgb = parse_i32(value, *code)?;
-                    if !(0..=0x00ff_ffff).contains(&rgb) { return Err(format!("invalid true colour in .las group {code}")); }
+                    if !(0..=0x00ff_ffff).contains(&rgb) {
+                        return Err(format!("invalid true colour in .las group {code}"));
+                    }
                     let rgb = u32::try_from(rgb).map_err(|_| "invalid .las true colour".to_string())?;
                     true_color = Some(Rgb::from_u32(rgb));
                 }
@@ -115,11 +141,15 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
                     lineweight = Some(Lineweight::from_dxf(raw));
                 }
                 6 => {
-                    if value.chars().any(char::is_control) { return Err("invalid .las linetype name".into()); }
+                    if value.chars().any(char::is_control) {
+                        return Err("invalid .las linetype name".into());
+                    }
                     linetype = Some(value.clone());
                 }
                 2 => {
-                    if value.chars().any(char::is_control) { return Err("invalid .las plot-style name".into()); }
+                    if value.chars().any(char::is_control) {
+                        return Err("invalid .las plot-style name".into());
+                    }
                     plot_style = Some(value.clone());
                 }
                 440 => transparency = Some(transparency_from_las(parse_i32(value, 440)?)?),
@@ -131,10 +161,14 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         }
 
         let flags = flags.ok_or_else(|| format!("layer {layer_name} has no flags (group 90)"))?;
-        if !(0..=31).contains(&flags) { return Err(format!("layer {layer_name} has unsupported flag bits {flags}")); }
+        if !(0..=31).contains(&flags) {
+            return Err(format!("layer {layer_name} has unsupported flag bits {flags}"));
+        }
         let aci = aci.ok_or_else(|| format!("layer {layer_name} has no colour (group 62)"))?;
         let aci_abs = aci.checked_abs().ok_or_else(|| format!("layer {layer_name} has invalid ACI colour {aci}"))?;
-        if aci_abs == 0 || aci_abs > 255 { return Err(format!("layer {layer_name} has invalid ACI colour {aci}")); }
+        if aci_abs == 0 || aci_abs > 255 {
+            return Err(format!("layer {layer_name} has invalid ACI colour {aci}"));
+        }
         let mut layer = Layer::new(&layer_name);
         layer.on = !(flags & 1 != 0 || aci < 0);
         layer.frozen = flags & 2 != 0;
@@ -149,7 +183,9 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         layer.transparency = transparency.unwrap_or(0);
         layers.push(layer);
     }
-    if layers.is_empty() { return Err("the .las file contains no layer records".into()); }
+    if layers.is_empty() {
+        return Err("the .las file contains no layer records".into());
+    }
     Ok(LayerState { name: name.clone(), layers, mask, current: current.clone(), description: description.clone() })
 }
 
@@ -167,7 +203,9 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
         valid_name(&state.current, "current layer name")?;
     }
     let mut out = String::new();
-    let mut push = |code: i32, value: &str| { out.push_str(&format!("{code}\n{value}\n")); };
+    let mut push = |code: i32, value: &str| {
+        out.push_str(&format!("{code}\n{value}\n"));
+    };
     push(0, "LAYERSTATEDICTIONARY");
     push(0, "LAYERSTATE");
     push(1, &state.name);
@@ -187,24 +225,40 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
             return Err(format!("layer {} has an unsupported transparency percentage", layer.name));
         }
         let mut flags = 0i32;
-        if !layer.on { flags |= 1; }
-        if layer.frozen { flags |= 2; }
-        if layer.locked { flags |= 4; }
-        if layer.plot { flags |= 8; }
-        if layer.vp_freeze_new { flags |= 16; }
+        if !layer.on {
+            flags |= 1;
+        }
+        if layer.frozen {
+            flags |= 2;
+        }
+        if layer.locked {
+            flags |= 4;
+        }
+        if layer.plot {
+            flags |= 8;
+        }
+        if layer.vp_freeze_new {
+            flags |= 16;
+        }
         push(8, &layer.name);
         push(90, &flags.to_string());
         let aci = layer.color.to_aci().abs();
-        if !(1..=255).contains(&aci) { return Err(format!("layer {} has no exportable ACI colour", layer.name)); }
+        if !(1..=255).contains(&aci) {
+            return Err(format!("layer {} has no exportable ACI colour", layer.name));
+        }
         let signed_aci = if layer.on { aci } else { -aci };
         push(62, &signed_aci.to_string());
-        if let Color::True(rgb) = layer.color { push(420, &rgb.to_u32().to_string()); }
+        if let Color::True(rgb) = layer.color {
+            push(420, &rgb.to_u32().to_string());
+        }
         push(370, &layer.lineweight.to_dxf().to_string());
         push(6, &layer.linetype);
         push(2, &layer.plot_style);
         push(440, &transparency_to_las(layer.transparency).to_string());
     }
-    if out.len() > MAX_LAS_FILE { return Err("the .las export is too large".into()); }
+    if out.len() > MAX_LAS_FILE {
+        return Err("the .las export is too large".into());
+    }
     Ok(out)
 }
 
