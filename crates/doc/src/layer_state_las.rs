@@ -83,11 +83,10 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         return Err("missing .las description (group 301)".into());
     }
     let (code, space) = &pairs[5];
-    if *code != 290 || !matches!(space.trim(), "0" | "1") {
-        return Err("unsupported .las space value (group 290)".into());
-    }
-    if space.trim() != "0" {
-        return Err("paper-space layer states are not supported yet".into());
+    // Group 290 is present in legacy exports, but its LAS-specific meaning is not documented.
+    // Accept only the verified zero value; do not infer that it is a model/paper-space flag.
+    if *code != 290 || space.trim() != "0" {
+        return Err("unsupported .las header group 290 value".into());
     }
     let (code, current) = &pairs[6];
     if *code != 302 {
@@ -425,6 +424,12 @@ Color_7
         assert!(valid_name(&"و".repeat(200), "layer-state name").is_ok());
         assert!(valid_name(&"و".repeat(256), "layer-state name").is_err());
         assert!(valid_name("   ", "layer-state name").is_err());
+    }
+
+    #[test]
+    fn rejects_unverified_nonzero_header_group_290() {
+        let text = AUTOCAD_2016_LAS.replace("290\n0", "290\n1");
+        assert!(layer_state_from_las_text(&text).is_err_and(|error| error.contains("group 290")));
     }
 
     #[test]
