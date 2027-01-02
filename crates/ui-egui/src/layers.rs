@@ -458,7 +458,11 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
             .resizable(true)
             .show(ctx, |ui| {
                 ui.label(if st.state_file_import {
-                    if st.state_file_format == "las" { crate::tl!("Paste an AutoCAD layer state LAS file below.") } else { crate::tl!("Paste a CADCraft layer state JSON file below.") }
+                    if st.state_file_format == "las" {
+                        crate::tl!("Paste an AutoCAD layer state LAS file below.")
+                    } else {
+                        crate::tl!("Paste a CADCraft layer state JSON file below.")
+                    }
                 } else if st.state_file_format == "las" {
                     crate::tl!("Copy this native AutoCAD LAS file to exchange one layer state.")
                 } else {
@@ -490,7 +494,13 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
             st.state_file_text = result["text"].as_str().unwrap_or_default().to_string();
         }
     }
-    if import_state_file && app.run("layerstatesmanager", json!({ "action": "import", "text": st.state_file_text.clone(), "format": st.state_file_format, "mode": "merge" })).is_ok()
+    if import_state_file
+        && app
+            .run(
+                "layerstatesmanager",
+                json!({ "action": "import", "text": st.state_file_text.clone(), "format": st.state_file_format, "mode": "merge" }),
+            )
+            .is_ok()
     {
         st.state_file_open = false;
     }
