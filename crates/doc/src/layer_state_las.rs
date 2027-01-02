@@ -23,16 +23,17 @@ fn parse_pairs(text: &str) -> std::result::Result<Vec<(i32, String)>, String> {
     if lines.len() % 2 != 0 {
         return Err("incomplete .las group-code/value pair".into());
     }
-    let mut pairs = Vec::with_capacity(lines.len() / 2);
-    for (index, chunk) in lines.chunks_exact(2).enumerate() {
+    let (chunks, _) = lines.as_slice().as_chunks::<2>();
+    let mut pairs = Vec::with_capacity(chunks.len());
+    for (index, chunk) in chunks.iter().enumerate() {
         let code = chunk[0].trim().parse::<i32>().map_err(|_| format!("invalid .las group code on line {}", index * 2 + 1))?;
-        pairs.push((code, chunk[1].trim().to_string()));
+        pairs.push((code, chunk[1].to_string()));
     }
     Ok(pairs)
 }
 
 fn parse_i32(value: &str, code: i32) -> std::result::Result<i32, String> {
-    value.parse::<i32>().map_err(|_| format!("invalid integer value for .las group {code}"))
+    value.trim().parse::<i32>().map_err(|_| format!("invalid integer value for .las group {code}"))
 }
 
 fn transparency_from_las(value: i32) -> std::result::Result<u8, String> {
@@ -82,7 +83,7 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         return Err("missing .las description (group 301)".into());
     }
     let (code, space) = &pairs[5];
-    if *code != 290 || !matches!(space.as_str(), "0" | "1") {
+    if *code != 290 || !matches!(space.trim(), "0" | "1") {
         return Err("unsupported .las space value (group 290)".into());
     }
     if space != "0" {
@@ -133,7 +134,7 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
             match *code {
                 90 => flags = Some(parse_i32(value, 90)?),
                 62 => aci = Some(parse_i32(value, 62)?),
-                92 | 420 => {
+                420 => {
                     let rgb = parse_i32(value, *code)?;
                     if !(0..=0x00ff_ffff).contains(&rgb) {
                         return Err(format!("invalid true colour in .las group {code}"));
