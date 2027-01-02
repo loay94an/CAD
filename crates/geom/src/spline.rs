@@ -121,18 +121,25 @@ impl Spline {
     /// rather than projected onto a tessellated chord.
     #[expect(clippy::cast_precision_loss, reason = "Each span's sample count is capped at MAX_SAMPLES (4000).")]
     pub fn closest(&self, point: Vec2) -> Vec2 {
-        if !point.is_finite() || !self.is_valid() {
+        if !point.is_finite()
+            || !self.is_valid()
+            || self.control.iter().any(|p| !p.is_finite())
+            || self.weights.iter().any(|w| !w.is_finite())
+        {
             return self.control.first().copied().unwrap_or_default();
         }
         let (domain_lo, domain_hi) = self.domain();
+        if !domain_lo.is_finite() || !domain_hi.is_finite() || domain_hi <= domain_lo {
+            return self.control.first().copied().unwrap_or_default();
+        }
         let spans: Vec<(f64, f64)> = self.knot_spans().collect();
         if spans.is_empty() {
             return self.eval_valid(domain_lo, domain_lo, domain_hi);
         }
         let per_span = (MAX_SAMPLES / spans.len().max(1)).min((self.degree * 4).max(16)).max(1);
         let distance2 = |t: f64| (self.eval_valid(t, domain_lo, domain_hi) - point).len2();
-        let mut best_t = self.domain().0;
-        let mut best_d = distance2(best_t);
+        let mut best_t = domain_lo;
+        let mut best_d = f64::INFINITY;
 
         for (lo, hi) in spans {
             let step = (hi - lo) / per_span as f64;
@@ -141,7 +148,7 @@ impl Spline {
                 let t = lo + step * i as f64;
                 let d = distance2(t);
                 values.push(d);
-                if d < best_d {
+                if d.is_finite() && d < best_d {
                     best_t = t;
                     best_d = d;
                 }
@@ -150,19 +157,28 @@ impl Spline {
                 let Some(current) = values.get(i) else { continue };
                 let Some(previous) = values.get(i - 1) else { continue };
                 let Some(next) = values.get(i + 1) else { continue };
-                if *current > *previous || *current > *next {
+                if !current.is_finite()
+                    || !previous.is_finite()
+                    || !next.is_finite()
+                    || *current > *previous
+                    || *current > *next
+                {
                     continue;
                 }
                 let a = lo + step * (i - 1) as f64;
                 let b = lo + step * (i + 1) as f64;
                 let (t, d) = golden_minimum(&distance2, a, b);
-                if d < best_d {
+                if d.is_finite() && d < best_d {
                     best_t = t;
                     best_d = d;
                 }
             }
         }
-        self.eval_valid(best_t, domain_lo, domain_hi)
+        if best_d.is_finite() {
+            self.eval_valid(best_t, domain_lo, domain_hi)
+        } else {
+            self.control.first().copied().unwrap_or_default()
+        }
     }
 
     pub fn tessellate(&self, tol: f64) -> Vec<Vec2> {
