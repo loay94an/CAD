@@ -1,8 +1,8 @@
 //! Bounded reader and writer for AutoCAD text .las layer-state exchange files.
 //! DXF-style alternating group-code/value lines; distinct from binary LAS point-cloud files.
 
-use crate::{Layer, LayerState, Lineweight};
 use cadcraft_color::{Color, Rgb};
+use crate::{Layer, LayerState, Lineweight};
 
 pub const MAX_LAS_FILE: usize = 4 << 20;
 const MAX_LAS_LAYERS: usize = 4096;
