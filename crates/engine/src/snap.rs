@@ -628,11 +628,15 @@ fn finish(
             }
         };
         for p in near_prims {
-            for s in prim_segments(p) {
-                consider(fix_circle(&s).closest(cursor));
-            }
-            if let Prim::Circle(c) = p {
-                consider(c.closest(cursor));
+            match p {
+                Prim::Ellipse(ellipse) => consider(ellipse.closest(cursor)),
+                Prim::Spline(spline) => consider(spline.closest(cursor)),
+                Prim::Circle(circle) => consider(circle.closest(cursor)),
+                _ => {
+                    for segment in prim_segments(p) {
+                        consider(fix_circle(&segment).closest(cursor));
+                    }
+                }
             }
         }
         if let Some((_, p)) = nb {
