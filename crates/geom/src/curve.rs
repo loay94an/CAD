@@ -317,15 +317,20 @@ impl Ellipse {
             return self.center;
         }
 
-        const SAMPLES: usize = 96;
+        // A thin ellipse can have a very narrow nearest-point basin. Increase the
+        // bounded scan density with eccentricity, while keeping ordinary circles cheap.
+        const BASE_SAMPLES: usize = 96;
+        const MAX_SAMPLES: usize = 1024;
+        let aspect = self.ratio.min(1.0 / self.ratio).clamp(1e-12, 1.0);
+        let samples = (BASE_SAMPLES as f64 / aspect.sqrt()).ceil().clamp(BASE_SAMPLES as f64, MAX_SAMPLES as f64) as usize;
         let sweep = self.sweep();
-        let step = sweep / SAMPLES as f64;
+        let step = sweep / samples as f64;
         let distance2 = |t: f64| (self.at_param(t) - p).len2();
-        let mut values = Vec::with_capacity(SAMPLES + 1);
+        let mut values = Vec::with_capacity(samples + 1);
         let mut best_t = self.start;
         let mut best_d = distance2(best_t);
 
-        for i in 0..=SAMPLES {
+        for i in 0..=samples {
             let t = self.start + step * i as f64;
             let d = distance2(t);
             values.push(d);
@@ -337,11 +342,11 @@ impl Ellipse {
 
         let full = self.is_full();
         for (i, current) in values.iter().enumerate() {
-            if !full && (i == 0 || i == SAMPLES) {
+            if !full && (i == 0 || i == samples) {
                 continue;
             }
-            let previous = if i == 0 { values[SAMPLES - 1] } else { values[i - 1] };
-            let next = if i == SAMPLES { values[1] } else { values[i + 1] };
+            let previous = if i == 0 { values[samples - 1] } else { values[i - 1] };
+            let next = if i == samples { values[1] } else { values[i + 1] };
             if *current > previous || *current > next {
                 continue;
             }
