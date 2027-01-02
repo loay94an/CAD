@@ -170,6 +170,8 @@ pub fn layer_state_from_las_text(text: &str) -> std::result::Result<LayerState, 
         }
 
         let flags = flags.ok_or_else(|| format!("layer {layer_name} has no flags (group 90)"))?;
+        // Legacy community-documented bits: off, frozen, locked, plot, new-viewport-freeze.
+        // Bit 5 (freeze in all viewports) and later bits are not represented by LayerState.
         if !(0..=31).contains(&flags) {
             return Err(format!("layer {layer_name} has unsupported flag bits {flags}"));
         }
@@ -424,6 +426,12 @@ Color_7
         assert!(valid_name(&"و".repeat(200), "layer-state name").is_ok());
         assert!(valid_name(&"و".repeat(256), "layer-state name").is_err());
         assert!(valid_name("   ", "layer-state name").is_err());
+    }
+
+    #[test]
+    fn rejects_legacy_las_viewport_freeze_bit_not_represented_by_layer_state() {
+        let text = AUTOCAD_2016_LAS.replace("90\n8", "90\n40");
+        assert!(layer_state_from_las_text(&text).is_err_and(|error| error.contains("unsupported flag bits")));
     }
 
     #[test]
