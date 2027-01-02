@@ -215,6 +215,13 @@ pub fn layer_state_to_las_text(state: &LayerState) -> std::result::Result<String
     if !state.current.is_empty() {
         valid_name(&state.current, "current layer name")?;
     }
+    let mut layer_names = std::collections::HashSet::with_capacity(state.layers.len());
+    for layer in &state.layers {
+        valid_name(&layer.name, "layer name")?;
+        if !layer_names.insert(layer.name.to_lowercase()) {
+            return Err(format!("duplicate layer {} in .las export", layer.name));
+        }
+    }
     let mut out = String::new();
     let mut push = |code: i32, value: &str| {
         out.push_str(&format!("{code}\n{value}\n"));
@@ -314,6 +321,27 @@ mod tests {
         let text = layer_state_to_las_text(&state).unwrap_or_default();
         let decoded = layer_state_from_las_text(&text).unwrap_or_default();
         assert_eq!(decoded, state);
+    }
+
+
+    #[test]
+    fn rejects_duplicate_layer_names_on_export() {
+        let first = Layer::new("Walls");
+        let second = Layer::new("walls");
+        let state = LayerState::new("Duplicate", vec![first, second], "");
+        assert!(layer_state_to_las_text(&state).is_err_and(|e| e.contains("duplicate layer")));
+    }
+
+    #[test]
+    fn accepts_crlf_and_whitespace_in_numeric_fields() {
+        let text = LEGACY_LAS.replace('\n', "\r\n").replace("290\r\n0", " 290 \r\n 0 ");
+        let state = layer_state_from_las_text(&text).unwrap_or_default();
+        assert_eq!(state.layers.len(), 3);
+    }
+
+    #[test]
+    fn rejects_odd_group_code_value_line_count() {
+        assert!(parse_pairs("0\nLAYERSTATEDICTIONARY\n1").is_err());
     }
 
     #[test]
