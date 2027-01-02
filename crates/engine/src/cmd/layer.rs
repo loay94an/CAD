@@ -427,8 +427,11 @@ fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         crate::file_access::check_read(_path).map_err(|e| bad(cmd, e))?;
-                        let bytes = crate::capped_read::read_capped(std::path::Path::new(_path), cadcraft_doc::MAX_LAS_FILE.max(cadcraft_doc::MAX_LAYER_STATE_FILE))
-                            .map_err(|e| bad(cmd, format!("{_path}: {e}")))?;
+                        let bytes = crate::capped_read::read_capped(
+                            std::path::Path::new(_path),
+                            cadcraft_doc::MAX_LAS_FILE.max(cadcraft_doc::MAX_LAYER_STATE_FILE),
+                        )
+                        .map_err(|e| bad(cmd, format!("{_path}: {e}")))?;
                         String::from_utf8(bytes).map_err(|e| bad(cmd, format!("{_path}: {e}")))?
                     }
                     #[cfg(target_arch = "wasm32")]
