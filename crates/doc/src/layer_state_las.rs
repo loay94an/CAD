@@ -23,7 +23,7 @@ fn parse_pairs(text: &str) -> std::result::Result<Vec<(i32, String)>, String> {
     if lines.len() % 2 != 0 {
         return Err("incomplete .las group-code/value pair".into());
     }
-    let (chunks, _) = lines.as_slice().as_chunks::<2>();
+    let (chunks, _) = lines.as_chunks::<2>();
     let mut pairs = Vec::with_capacity(chunks.len());
     for (index, chunk) in chunks.iter().enumerate() {
         let code = chunk[0].trim().parse::<i32>().map_err(|_| format!("invalid .las group code on line {}", index * 2 + 1))?;
