@@ -29,6 +29,7 @@ struct LpmState {
     state_file_open: bool,
     state_file_import: bool,
     state_file_text: String,
+    state_file_format: String,
 }
 
 fn rgb32(r: Rgb) -> Color32 {
@@ -322,11 +323,25 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
                 if ui.small_button(crate::tl!("Import JSON")).clicked() {
                     st.state_file_open = true;
                     st.state_file_import = true;
+                    st.state_file_format = "json".into();
                     st.state_file_text.clear();
                 }
                 if ui.small_button(crate::tl!("Export JSON")).clicked() {
                     st.state_file_open = true;
                     st.state_file_import = false;
+                    st.state_file_format = "json".into();
+                    export_state_file = true;
+                }
+                if ui.small_button(crate::tl!("Import LAS")).clicked() {
+                    st.state_file_open = true;
+                    st.state_file_import = true;
+                    st.state_file_format = "las".into();
+                    st.state_file_text.clear();
+                }
+                if ui.add_enabled(has, egui::Button::new(crate::tl!("Export LAS"))).clicked() {
+                    st.state_file_open = true;
+                    st.state_file_import = false;
+                    st.state_file_format = "las".into();
                     export_state_file = true;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -436,14 +451,20 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
     let mut import_state_file = false;
     if st.state_file_open {
         let screen = ctx.content_rect().size();
-        egui::Window::new(crate::tl!("Layer State JSON"))
+        egui::Window::new(if st.state_file_format == "las" { crate::tl!("AutoCAD Layer State LAS") } else { crate::tl!("Layer State JSON") })
             .id(egui::Id::unique("layer_state_json"))
             .open(&mut st.state_file_open)
             .default_size(vec2((screen.x - 24.0).clamp(280.0, 640.0), (screen.y - 48.0).clamp(220.0, 480.0)))
             .resizable(true)
             .show(ctx, |ui| {
                 ui.label(if st.state_file_import {
-                    crate::tl!("Paste a CADCraft layer state JSON file below.")
+                    if st.state_file_format == "las" {
+                        crate::tl!("Paste an AutoCAD layer state LAS file below.")
+                    } else {
+                        crate::tl!("Paste a CADCraft layer state JSON file below.")
+                    }
+                } else if st.state_file_format == "las" {
+                    crate::tl!("Copy this native AutoCAD LAS file to exchange one layer state.")
                 } else {
                     crate::tl!("Copy this JSON to keep a separate backup of your layer states.")
                 });
@@ -453,7 +474,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
                         if ui.button(crate::tl!("Import")).clicked() {
                             import_state_file = true;
                         }
-                    } else if ui.button(crate::tl!("Copy JSON")).clicked() {
+                    } else if ui.button(if st.state_file_format == "las" { crate::tl!("Copy LAS") } else { crate::tl!("Copy JSON") }).clicked() {
                         ui.ctx().copy_text(st.state_file_text.clone());
                     }
                     if !st.state_file_import && ui.button(crate::tl!("Refresh")).clicked() {
@@ -462,10 +483,24 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) {
                 });
             });
     }
-    if export_state_file && let Ok(result) = app.run("layerstatesmanager", json!({ "action": "export" })) {
-        st.state_file_text = result["text"].as_str().unwrap_or_default().to_string();
+    if export_state_file {
+        let mut args = json!({ "action": "export", "format": st.state_file_format });
+        if st.state_file_format == "las" {
+            if let Some(name) = &st.state_sel {
+                args["name"] = json!(name);
+            }
+        }
+        if let Ok(result) = app.run("layerstatesmanager", args) {
+            st.state_file_text = result["text"].as_str().unwrap_or_default().to_string();
+        }
     }
-    if import_state_file && app.run("layerstatesmanager", json!({ "action": "import", "text": st.state_file_text.clone(), "mode": "merge" })).is_ok()
+    if import_state_file
+        && app
+            .run(
+                "layerstatesmanager",
+                json!({ "action": "import", "text": st.state_file_text.clone(), "format": st.state_file_format, "mode": "merge" }),
+            )
+            .is_ok()
     {
         st.state_file_open = false;
     }

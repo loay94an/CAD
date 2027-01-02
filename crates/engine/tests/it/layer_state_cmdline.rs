@@ -123,13 +123,13 @@ fn names_follow_autocads_rules_and_messages() {
     let out = run(&mut s, "-LAYER A R ? NOSUCH\n\nE NOSUCH\n\nN NOSUCH\n\nD NOSUCH\n\n\n\n");
     assert_eq!(out[..5], list);
     assert_eq!(out[5..], ["Unknown layer state name."; 4]);
-    // Unknown options are refused; Import and EXport now ask for a file path.
+    // Unknown options are refused; Import asks for a path and EXport first selects one saved state.
     let out = run(&mut s, "-LAYER A XYZ\n\n");
     assert_eq!(out, ["Invalid option keyword."]);
     s.script("-LAYER A I").unwrap();
     assert_eq!(s.current_prompt().unwrap().display(), "Enter layer state file to import:");
     s.input(Input::Cancel).unwrap();
-    s.script("-LAYER A EX").unwrap();
+    s.script("-LAYER A EX S1").unwrap();
     assert_eq!(s.current_prompt().unwrap().display(), "Enter layer state file to export:");
     s.input(Input::Cancel).unwrap();
     let out = run(&mut s, "-LAYER A S T1 XYZ\n\n\n\n");

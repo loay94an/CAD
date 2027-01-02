@@ -63,7 +63,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("layerstate.list", "List Layer States", run_state_list).params("{} → states").noundo(),
         CommandSpec::new("layerstatesmanager", "Layer States Manager", run_layerstatesmanager)
             .menu(&["Format", "Layer States Manager..."])
-            .params("{action?: list|load/import|save/export, name? (save one state), mode?: merge|replace (load), path? (desktop), text? (load; save without path returns text)}"),
+            .params("{action?: list|load/import|save/export, name? (save one state), mode?: merge|replace (load), format?: json|las, path? (desktop), text? (load; save without path returns text)}"),
         CommandSpec::new("layerstate.delete", "Delete Layer State", run_state_delete).params("{name}"),
         CommandSpec::new("layerstate.rename", "Rename Layer State", run_state_rename).params("{from, to}"),
         CommandSpec::new("laymrg", "Layer Merge", merge::run_laymrg)
@@ -420,14 +420,18 @@ fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
             Ok(json!({ "states": states }))
         }
         "load" | "import" => {
-            let text = match (str_param(p, "text"), str_param(p, "path")) {
+            let path = str_param(p, "path");
+            let text = match (str_param(p, "text"), path) {
                 (Some(text), _) => text.to_string(),
                 (None, Some(_path)) => {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         crate::file_access::check_read(_path).map_err(|e| bad(cmd, e))?;
-                        let bytes = crate::capped_read::read_capped(std::path::Path::new(_path), cadcraft_doc::MAX_LAYER_STATE_FILE)
-                            .map_err(|e| bad(cmd, format!("{_path}: {e}")))?;
+                        let bytes = crate::capped_read::read_capped(
+                            std::path::Path::new(_path),
+                            cadcraft_doc::MAX_LAS_FILE.max(cadcraft_doc::MAX_LAYER_STATE_FILE),
+                        )
+                        .map_err(|e| bad(cmd, format!("{_path}: {e}")))?;
                         String::from_utf8(bytes).map_err(|e| bad(cmd, format!("{_path}: {e}")))?
                     }
                     #[cfg(target_arch = "wasm32")]
@@ -435,7 +439,15 @@ fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 (None, None) => return Err(bad(cmd, "`path` or `text` is required")),
             };
-            let imported = cadcraft_doc::layer_states_from_file_text(&text).map_err(|e| bad(cmd, e))?;
+            let format = str_param(p, "format")
+                .map(str::to_ascii_lowercase)
+                .or_else(|| path.and_then(|p| std::path::Path::new(p).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase)))
+                .unwrap_or_else(|| if text.contains("LAYERSTATEDICTIONARY") { "las".into() } else { "json".into() });
+            let imported = match format.as_str() {
+                "las" => vec![cadcraft_doc::layer_state_from_las_text(&text).map_err(|e| bad(cmd, e))?],
+                "json" => cadcraft_doc::layer_states_from_file_text(&text).map_err(|e| bad(cmd, e))?,
+                other => return Err(bad(cmd, format!("unsupported layer-state format `{other}` (json or las)"))),
+            };
             let mode = str_param(p, "mode").unwrap_or("merge").to_ascii_lowercase();
             if !matches!(mode.as_str(), "merge" | "replace") {
                 return Err(bad(cmd, "`mode` must be merge or replace"));
@@ -469,9 +481,19 @@ fn run_layerstatesmanager(s: &mut Session, p: &Value) -> Result<Value> {
                     None => d.layer_states.clone(),
                 }
             };
-            let text = cadcraft_doc::layer_states_to_file_text(&states).map_err(|e| bad(cmd, e))?;
-            match str_param(p, "path") {
-                None => Ok(json!({ "count": states.len(), "text": text })),
+            let path = str_param(p, "path");
+            let format = str_param(p, "format")
+                .map(str::to_ascii_lowercase)
+                .or_else(|| path.and_then(|p| std::path::Path::new(p).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase)))
+                .unwrap_or_else(|| "json".into());
+            let text = match format.as_str() {
+                "las" if states.len() == 1 => cadcraft_doc::layer_state_to_las_text(&states[0]).map_err(|e| bad(cmd, e))?,
+                "las" => return Err(bad(cmd, "AutoCAD .las export contains one layer state; pass `name` to select it")),
+                "json" => cadcraft_doc::layer_states_to_file_text(&states).map_err(|e| bad(cmd, e))?,
+                other => return Err(bad(cmd, format!("unsupported layer-state format `{other}` (json or las)"))),
+            };
+            match path {
+                None => Ok(json!({ "count": states.len(), "format": format, "text": text })),
                 Some(_path) => {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
@@ -650,6 +672,7 @@ mod merge;
 
 #[cfg(test)]
 mod tests {
+    use cadcraft_color::Color;
     use serde_json::json;
 
     use crate::Session;
@@ -884,6 +907,46 @@ mod tests {
         assert_eq!(on_layer("A"), 0);
         assert_eq!(on_layer("B"), 2);
     }
+    #[test]
+    fn layer_states_manager_round_trips_native_las_text() {
+        let mut source = Session::new();
+        source.execute("layer.new", &json!({ "name": "Walls", "color": 3 })).unwrap();
+        source.execute("layer.current", &json!({ "name": "Walls" })).unwrap();
+        source.execute("layerstate.save", &json!({ "name": "Office" })).unwrap();
+        let exported = source.execute("layerstatesmanager", &json!({ "action": "export", "name": "Office", "format": "las" })).unwrap();
+        let text = exported["text"].as_str().unwrap().to_string();
+        assert!(text.contains("LAYERSTATEDICTIONARY"));
+
+        let mut target = Session::new();
+        let imported = target.execute("layerstatesmanager", &json!({ "action": "import", "text": text })).unwrap();
+        assert_eq!(imported["imported"], 1);
+        let state = target.doc().unwrap().layer_states.iter().find(|state| state.name == "Office").unwrap();
+        assert!(state.layers.iter().any(|layer| layer.name == "Walls" && layer.color == Color::Index(3)));
+        let round_trip = target.execute("layerstatesmanager", &json!({ "action": "export", "name": "Office", "format": "las" })).unwrap();
+        assert_eq!(round_trip["format"], "las");
+        assert!(round_trip["text"].as_str().unwrap().contains("LAYERSTATEDICTIONARY"));
+    }
+
+    #[test]
+    fn layer_states_manager_reads_and_writes_native_las_files() {
+        let thread = std::thread::current();
+        let suffix = thread.name().unwrap_or("layer-state-test").replace(':', "-");
+        let file = std::env::temp_dir().join(format!("cadcraft-layerstate-{}-{suffix}.las", std::process::id()));
+        let path = file.to_string_lossy().into_owned();
+
+        let mut source = Session::new();
+        source.execute("layer.new", &json!({ "name": "Walls", "color": 3 })).unwrap();
+        source.execute("layerstate.save", &json!({ "name": "Office" })).unwrap();
+        let exported = source.execute("layerstatesmanager", &json!({ "action": "export", "name": "Office", "path": path })).unwrap();
+        assert_eq!(exported["path"], path);
+
+        let mut target = Session::new();
+        let imported = target.execute("layerstatesmanager", &json!({ "action": "import", "path": path })).unwrap();
+        assert_eq!(imported["imported"], 1);
+        assert!(target.doc().unwrap().layer_states.iter().any(|state| state.name == "Office"));
+        std::fs::remove_file(file).unwrap();
+    }
+
     #[test]
     fn layer_states_manager_exports_imports_and_merges_by_name() {
         let mut source = Session::new();

@@ -1420,3 +1420,9 @@ menu	View	عرض
 
 # ArtCraft feature naming
 	Additional Tools	أدوات إضافية
+AutoCAD Layer State LAS	ملف حالات طبقات AutoCAD بصيغة LAS
+Copy LAS	نسخ LAS
+Copy this native AutoCAD LAS file to exchange one layer state.	انسخ ملف LAS الأصلي من AutoCAD لتبادل حالة طبقة واحدة.
+Export LAS	تصدير LAS
+Import LAS	استيراد LAS
+Paste an AutoCAD layer state LAS file below.	الصق أدناه ملف حالات الطبقات LAS من AutoCAD.
