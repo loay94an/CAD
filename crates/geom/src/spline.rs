@@ -132,6 +132,9 @@ impl Spline {
         if spans.is_empty() {
             return self.eval_valid(domain_lo, domain_lo, domain_hi);
         }
+        if spans.len() > MAX_SAMPLES / 2 {
+            return closest_on_control_polygon(&self.control, point);
+        }
         if self.degree == 1 && self.weights.iter().all(|w| *w > 0.0) {
             let mut closest = self.eval_valid(domain_lo, domain_lo, domain_hi);
             let mut best_d = (closest - point).len2();
@@ -150,7 +153,7 @@ impl Spline {
             }
             return closest;
         }
-        let per_span = (MAX_SAMPLES / spans.len().max(1)).min((self.degree * 4).max(16)).max(1);
+        let per_span = (MAX_SAMPLES / spans.len()).saturating_sub(1).min((self.degree * 4).max(16)).max(1);
         let distance2 = |t: f64| (self.eval_valid(t, domain_lo, domain_hi) - point).len2();
         let mut best_t = domain_lo;
         let mut best_d = f64::INFINITY;
@@ -354,6 +357,26 @@ impl Spline {
         let knots = self.knots.get(self.degree..=self.control.len()).unwrap_or(&[]);
         knots.windows(2).enumerate().filter_map(|(j, w)| w.first().zip(w.get(1)).map(|(a, b)| (j, *a, *b)).filter(|(_, a, b)| b > a))
     }
+}
+
+/// Bounded fallback for a pathological spline with more knot spans than the sampling budget.
+fn closest_on_control_polygon(control: &[Vec2], point: Vec2) -> Vec2 {
+    let Some(&first) = control.first() else { return Vec2::ZERO };
+    let mut closest = first;
+    let mut best_d = (first - point).len2();
+    for pair in control.windows(2) {
+        let Some((&a, &b)) = pair.first().zip(pair.get(1)) else { continue };
+        let delta = b - a;
+        let length2 = delta.len2();
+        let t = if length2 > 1e-24 { ((point - a).dot(delta) / length2).clamp(0.0, 1.0) } else { 0.0 };
+        let candidate = a + delta * t;
+        let d = (candidate - point).len2();
+        if d.is_finite() && d < best_d {
+            closest = candidate;
+            best_d = d;
+        }
+    }
+    closest
 }
 
 /// Refine a sampled local minimum on a bounded interval.
