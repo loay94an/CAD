@@ -323,7 +323,6 @@ mod tests {
         assert_eq!(decoded, state);
     }
 
-
     #[test]
     fn rejects_duplicate_layer_names_on_export() {
         let first = Layer::new("Walls");
