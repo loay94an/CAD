@@ -214,6 +214,26 @@ fn line_ellipse_intersections_are_analytic_for_rotated_ellipses() {
 }
 
 #[test]
+fn line_ellipse_preserves_chord_parameters_and_rejects_degenerate_lines() {
+    let ellipse = Ellipse::full(Vec2::new(12.0, -8.0), Vec2::new(5.0, 2.0), 0.35);
+    let a = ellipse.at_param(0.4);
+    let b = ellipse.at_param(2.2);
+    let hits = line_ellipse(&Line::new(a, b), &ellipse);
+    assert_eq!(hits.len(), 2, "{hits:?}");
+    assert!(hits.iter().any(|(point, t)| point.near(a, 1e-8) && t.abs() < 1e-8), "{hits:?}");
+    assert!(hits.iter().any(|(point, t)| point.near(b, 1e-8) && (t - 1.0).abs() < 1e-8), "{hits:?}");
+    let point_line = Line::new(a, a);
+    assert!(line_ellipse(&point_line, &ellipse).is_empty());
+}
+
+#[test]
+fn line_circle_rejects_negative_radius_from_direct_struct_construction() {
+    let line = Line::new(Vec2::new(-2.0, 0.0), Vec2::new(2.0, 0.0));
+    let invalid = Circle { center: Vec2::ZERO, radius: -1.0 };
+    assert!(line_circle(&line, &invalid).is_empty());
+}
+
+#[test]
 fn line_ellipse_intersections_detect_tangency_and_reject_invalid_ellipses() {
     let ellipse = Ellipse::full(Vec2::ZERO, Vec2::new(3.0, 4.0), 0.5);
     let tangent_x = 13.0_f64.sqrt();
