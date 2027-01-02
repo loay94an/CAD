@@ -591,6 +591,35 @@ fn trim_and_extend_ellipse_and_spline() {
 }
 
 #[test]
+fn trim_rotated_ellipse_uses_exact_line_intersections() {
+    let mut s = Session::new();
+    let ellipse = h(&s.execute("ellipse", &json!({"center": [7, -11], "major": [3, 4], "ratio": 0.5})).unwrap());
+    s.execute("line", &json!({"points": [[-20, -11], [30, -11]]})).unwrap();
+    let result = s.execute("trim", &json!({"handle": ellipse, "pick": [9.9, -11.0]})).unwrap();
+    let kept = result["handles"][0].as_str().unwrap().to_string();
+    match kind(&s, &kept) {
+        EntityKind::Ellipse(entity) => {
+            let geometry = cadcraft_geom::Ellipse {
+                center: entity.center.xy(),
+                major: entity.major.xy(),
+                ratio: entity.ratio,
+                start: entity.start,
+                end: entity.end,
+            };
+            assert!((geometry.sweep() - std::f64::consts::PI).abs() < 1e-8);
+            let midpoint = geometry.at_param(geometry.start + geometry.sweep() / 2.0);
+            assert!(midpoint.x < 7.0, "the selected right-hand half should be removed: {midpoint:?}");
+            let extent = 25.0 / 73.0_f64.sqrt();
+            let endpoints = [geometry.at_param(geometry.start), geometry.at_param(geometry.end)];
+            assert!(endpoints.iter().all(|p| (p.y + 11.0).abs() < 1e-8));
+            assert!(endpoints.iter().any(|p| (p.x - (7.0 - extent)).abs() < 1e-8), "{endpoints:?}");
+            assert!(endpoints.iter().any(|p| (p.x - (7.0 + extent)).abs() < 1e-8), "{endpoints:?}");
+        }
+        entity => panic!("{entity:?}"),
+    }
+}
+
+#[test]
 fn new_modify_commands_survive_garbage_input() {
     let ids = ["pedit", "splinedit", "lengthen", "align", "blend", "reverse", "ncopy", "chspace", "flatten", "fillet", "trim", "extend"];
     let mut s = Session::new();

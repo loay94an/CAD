@@ -301,26 +301,86 @@ impl Ellipse {
         let mb = ma * self.ratio;
         norm_angle((y / mb.max(EPS)).atan2(x / ma))
     }
+    /// Closest point on the ellipse or elliptical arc.
+    ///
+    /// A bounded coarse scan locates every candidate local minimum; golden-section refinement
+    /// then minimizes the true parametric distance instead of measuring to a tessellated chord.
+    #[expect(clippy::cast_precision_loss, reason = "The fixed 96-sample parameter grid is exactly representable as f64.")]
     pub fn closest(&self, p: Vec2) -> Vec2 {
-        let mut pts = Vec::new();
-        self.tessellate(self.major.len() * 1e-3, &mut pts);
-        nearest_on_polyline(&pts, p).unwrap_or(self.center)
+        if !p.is_finite()
+            || !self.center.is_finite()
+            || !self.major.is_finite()
+            || !self.ratio.is_finite()
+            || self.major.len() <= EPS
+            || self.ratio <= 0.0
+        {
+            return self.center;
+        }
+
+        const SAMPLES: usize = 96;
+        let sweep = self.sweep();
+        let step = sweep / SAMPLES as f64;
+        let distance2 = |t: f64| (self.at_param(t) - p).len2();
+        let mut values = Vec::with_capacity(SAMPLES + 1);
+        let mut best_t = self.start;
+        let mut best_d = distance2(best_t);
+
+        for i in 0..=SAMPLES {
+            let t = self.start + step * i as f64;
+            let d = distance2(t);
+            values.push(d);
+            if d < best_d {
+                best_t = t;
+                best_d = d;
+            }
+        }
+
+        let full = self.is_full();
+        for (i, current) in values.iter().enumerate() {
+            if !full && (i == 0 || i == SAMPLES) {
+                continue;
+            }
+            let previous = if i == 0 { values[SAMPLES - 1] } else { values[i - 1] };
+            let next = if i == SAMPLES { values[1] } else { values[i + 1] };
+            if *current > previous || *current > next {
+                continue;
+            }
+            let center = self.start + step * i as f64;
+            let (a, b) = (center - step, center + step);
+            let (t, d) = golden_minimum(&distance2, a, b);
+            if d < best_d {
+                best_t = t;
+                best_d = d;
+            }
+        }
+        self.at_param(best_t)
     }
 }
 
-/// The nearest point to `p` on a polyline (through tessellated points).
-pub(crate) fn nearest_on_polyline(pts: &[Vec2], p: Vec2) -> Option<Vec2> {
-    let mut best: Option<(f64, Vec2)> = None;
-    for w in pts.windows(2) {
-        if let [a, b] = w {
-            let c = Line::new(*a, *b).closest(p);
-            let d = c.dist(p);
-            if best.is_none_or(|(bd, _)| d < bd) {
-                best = Some((d, c));
-            }
+/// Minimize a unimodal function on a bounded interval without evaluating a tessellated curve.
+fn golden_minimum(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> (f64, f64) {
+    const RATIO: f64 = 0.618_033_988_749_894_9;
+    let mut c = b - RATIO * (b - a);
+    let mut d = a + RATIO * (b - a);
+    let mut fc = f(c);
+    let mut fd = f(d);
+    for _ in 0..56 {
+        if fc <= fd {
+            b = d;
+            d = c;
+            fd = fc;
+            c = b - RATIO * (b - a);
+            fc = f(c);
+        } else {
+            a = c;
+            c = d;
+            fc = fd;
+            d = a + RATIO * (b - a);
+            fd = f(d);
         }
     }
-    best.map(|(_, c)| c).or_else(|| pts.first().copied())
+    let t = (a + b) / 2.0;
+    (t, f(t))
 }
 
 /// A primitive segment: a line or an arc (polyline pieces, boundary loops, offsets).

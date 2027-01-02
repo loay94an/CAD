@@ -8,7 +8,7 @@ mod viewport;
 pub use viewport::ViewportPoint;
 
 use cadcraft_doc::{Drawing, EntityKind, Insert, MAX_BLOCK_DEPTH, Prim, Space};
-use cadcraft_geom::{Bounds2, Circle, EPS, Ellipse, Mat3, PI, Segment, Vec2, intersect_ext};
+use cadcraft_geom::{Bounds2, Circle, EPS, Ellipse, Mat3, PI, Segment, Vec2, intersect_ext, line_ellipse};
 use serde::Serialize;
 
 /// OSMODE bits.
@@ -224,6 +224,24 @@ fn prim_segments(p: &Prim) -> Vec<Segment> {
     }
 }
 
+/// Exact intersections for the common line/ellipse pair; other curve pairs use segment dispatch.
+fn exact_ellipse_line_hits(a: &Prim, b: &Prim) -> Option<Vec<Vec2>> {
+    let (ellipse, line) = match (a, b) {
+        (Prim::Ellipse(ellipse), Prim::Seg(Segment::Line(line))) | (Prim::Seg(Segment::Line(line)), Prim::Ellipse(ellipse)) => (ellipse, line),
+        _ => return None,
+    };
+    let geometry = Ellipse { center: ellipse.center, major: ellipse.major, ratio: ellipse.ratio, start: ellipse.start, end: ellipse.end };
+    Some(
+        line_ellipse(line, &geometry)
+            .into_iter()
+            .filter(|(point, t)| {
+                (-1e-9..=1.0 + 1e-9).contains(t) && cadcraft_geom::angle_in_sweep(geometry.param_of(*point), geometry.start, geometry.end)
+            })
+            .map(|(point, _)| point)
+            .collect(),
+    )
+}
+
 /// Find the best object snap near `cursor` within `aperture` (world units).
 ///
 /// Tangent and perpendicular snaps need the base point (the other end of the line). With no
@@ -401,6 +419,16 @@ fn osnap_in_with_prims(
         let real = if osmode & mode::INT != 0 { mode::INT } else { mode::APP };
         for i in 0..segs.len() {
             for j in i + 1..segs.len() {
+                if let (Some(a), Some(b)) = (near_prims.get(i), near_prims.get(j))
+                    && let Some(points) = exact_ellipse_line_hits(a, b)
+                {
+                    for point in points {
+                        if point.dist(cursor) <= aperture {
+                            cands.push((real, point));
+                        }
+                    }
+                    continue;
+                }
                 // Extending a tessellated ellipse or spline chord means nothing.
                 let extend = osmode & mode::APP != 0 && [i, j].iter().all(|k| near_prims.get(*k).is_some_and(extendable));
                 for a in segs.get(i).into_iter().flatten() {
@@ -1178,6 +1206,30 @@ mod tests {
         assert_eq!(h.point, Vec2::new(10.0, 0.0));
         let m = osnap(&d, &Space::Model, Vec2::new(5.1, 0.1), 0.5, mode::MID, None, false).unwrap();
         assert_eq!(m.point, Vec2::new(5.0, 0.0));
+    }
+
+    #[test]
+    fn intersection_snap_on_rotated_ellipse_uses_exact_line_hit() {
+        let mut d = Drawing::new_imperial();
+        d.add(
+            &Space::Model,
+            Common::default(),
+            EntityKind::Ellipse(cadcraft_doc::Ellipse {
+                center: Vec3::new(7.0, -11.0, 0.0),
+                major: Vec3::new(3.0, 4.0, 0.0),
+                ratio: 0.5,
+                start: 0.0,
+                end: std::f64::consts::TAU,
+            }),
+        )
+        .unwrap();
+        d.add(&Space::Model, Common::default(), EntityKind::Line(Line { a: Vec3::new(-20.0, -11.0, 0.0), b: Vec3::new(30.0, -11.0, 0.0) })).unwrap();
+
+        let extent = 25.0 / 73.0_f64.sqrt();
+        let expected = Vec2::new(7.0 + extent, -11.0);
+        let hit = osnap(&d, &Space::Model, expected + Vec2::new(0.02, 0.0), 0.1, mode::INT, None, false).unwrap();
+        assert_eq!(hit.mode, mode::INT);
+        assert!(hit.point.near(expected, 1e-8), "{hit:?}");
     }
 
     #[test]
